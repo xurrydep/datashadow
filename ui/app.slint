@@ -121,13 +121,21 @@ export component AppWindow inherits Window {
                         spacing: 10px;
                         Text { text: root.active-page == "dashboard" ? "Dashboard" : root.active-page == "history" ? "Recent Scans" : root.active-page == "reports" ? "Reports" : "Settings"; color: #f1f5f9; font-size: 16px; font-weight: 600; }
                         Text {
-                            text: root.active-page == "dashboard" ? "Use New Analysis to scan a file. Recent local history is shown below." :
+                            text: root.active-page == "dashboard" ? root.history-text :
                                   root.active-page == "history" ? root.history-text :
-                                  root.active-page == "reports" ? "Use New Analysis to export JSON/HTML/CSV reports for a selected file." :
+                                  root.active-page == "reports" ? "Select a file on New Analysis page, then export JSON/HTML/CSV/PDF report." :
                                   "AI is optional and disabled by default. Configure local config.json in the app data folder (endpoint/model/api_key/enabled). No file bytes are sent; only metadata summary is sent when enabled.";
                             color: #cbd5e1; font-size: 12px; wrap: word-wrap;
                         }
-                        if root.active-page == "history" : Button { text: "Refresh History"; clicked => { root.refresh-history(); } }
+                        if root.active-page == "history" || root.active-page == "dashboard" : Button { text: "Refresh History"; clicked => { root.refresh-history(); } }
+                        if root.active-page == "reports" : HorizontalBox {
+                            spacing: 8px;
+                            Button { text: "Export JSON"; clicked => { root.export-report(); } }
+                            Button { text: "Export HTML"; clicked => { root.export-html(); } }
+                            Button { text: "Export CSV"; clicked => { root.export-csv(); } }
+                            Button { text: "Export PDF"; clicked => { root.export-pdf(); } }
+                        }
+                        if root.active-page == "settings" : Text { text: "Config path: %APPDATA%\\DataShadow\\config.json (Windows) or ~/.datashadow/config.json"; color: #93a4b8; font-size: 11px; wrap: word-wrap; }
                     }
                 }
 
