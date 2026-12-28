@@ -1,5 +1,6 @@
 pub mod file_type;
 pub mod metadata;
+pub mod office;
 pub mod pdf;
 
 use crate::error::AppError;
@@ -30,6 +31,12 @@ pub fn scan_file(info: &FileInfo) -> ScanReport {
     }
 
     if let Some(report) = pdf::scan_pdf(&info.path, &kind.detected_kind) {
+        let mut report = report;
+        findings.append(&mut report.findings);
+        errors.append(&mut report.errors);
+    }
+
+    if let Some(report) = office::scan_office(&info.path, &kind.detected_kind, &info.extension) {
         let mut report = report;
         findings.append(&mut report.findings);
         errors.append(&mut report.errors);
