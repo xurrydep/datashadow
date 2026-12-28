@@ -21,6 +21,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let recent = history::load_recent(10);
     if !recent.is_empty() {
         app.set_status_text(format!("Ready. {} recent scan(s) in local history.", recent.len()).into());
+        app.set_history_text(format_history(&recent).into());
     }
 
     {
@@ -274,6 +275,16 @@ fn main() -> Result<(), slint::PlatformError> {
 
     {
         let weak = weak.clone();
+        app.on_refresh_history(move || {
+            let Some(app) = weak.upgrade() else { return; };
+            let recent = history::load_recent(10);
+            app.set_history_text(format_history(&recent).into());
+            app.set_status_text(format!("History refreshed ({} entries).", recent.len()).into());
+        });
+    }
+
+    {
+        let weak = weak.clone();
         app.on_export_csv(move || {
             let Some(app) = weak.upgrade() else { return; };
             let path = app.get_selected_path().to_string();
@@ -351,6 +362,15 @@ fn apply_analysis(app: &AppWindow, analysis: &AnalysisResult) {
     if !analysis.errors.is_empty() {
         app.set_error_text(analysis.errors.join(" | ").into());
     }
+}
+
+fn format_history(entries: &[history::HistoryEntry]) -> String {
+    if entries.is_empty() {
+        return "No local history yet.".to_string();
+    }
+    entries.iter().take(5).map(|e| {
+        format!("{} | {} | {} | findings: {} (C:{} H:{})", e.analyzed_at.chars().take(19).collect::<String>(), e.name, e.status, e.total_findings, e.critical, e.high)
+    }).collect::<Vec<_>>().join("\n")
 }
 
 fn format_bytes(bytes: u64) -> String {

@@ -32,6 +32,7 @@ export component AppWindow inherits Window {
     in-out property <int> low-count: 0;
     in-out property <int> info-count: 0;
     in-out property <[FindingRow]> findings: [];
+    in-out property <string> history-text: "No local history yet.";
 
     callback pick-file();
     callback analyze-file();
@@ -41,6 +42,7 @@ export component AppWindow inherits Window {
     callback export-report();
     callback export-html();
     callback export-csv();
+    callback refresh-history();
 
     HorizontalBox {
         padding: 0;
@@ -164,6 +166,14 @@ export component AppWindow inherits Window {
                             Text { text: "Created: " + root.file-created; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
                             Text { text: "Read-only: " + root.file-readonly; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
                             Text { text: "SHA-256: " + root.file-hash; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
+                            Rectangle { height: 1px; background: #223041; }
+                            HorizontalBox {
+                                spacing: 8px;
+                                Text { text: "Recent History"; color: #f1f5f9; font-size: 13px; font-weight: 600; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Button { text: "Refresh"; clicked => { root.refresh-history(); } }
+                            }
+                            Text { text: root.history-text; color: #93a4b8; font-size: 11px; wrap: word-wrap; }
                         }
                     }
                 }
