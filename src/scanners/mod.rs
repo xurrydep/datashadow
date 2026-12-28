@@ -1,3 +1,4 @@
+pub mod archive;
 pub mod file_type;
 pub mod metadata;
 pub mod office;
@@ -37,6 +38,12 @@ pub fn scan_file(info: &FileInfo) -> ScanReport {
     }
 
     if let Some(report) = office::scan_office(&info.path, &kind.detected_kind, &info.extension) {
+        let mut report = report;
+        findings.append(&mut report.findings);
+        errors.append(&mut report.errors);
+    }
+
+    if let Some(report) = archive::scan_archive(&info.path, &kind.detected_kind, &info.extension) {
         let mut report = report;
         findings.append(&mut report.findings);
         errors.append(&mut report.errors);
