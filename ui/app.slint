@@ -43,6 +43,7 @@ export component AppWindow inherits Window {
     callback export-html();
     callback export-csv();
     callback refresh-history();
+    callback ai-explain();
 
     HorizontalBox {
         padding: 0;
@@ -132,6 +133,7 @@ export component AppWindow inherits Window {
                                 Button { text: "Export JSON Report"; clicked => { root.export-report(); } }
                                 Button { text: "Export HTML Report"; clicked => { root.export-html(); } }
                                 Button { text: "Export CSV"; clicked => { root.export-csv(); } }
+                                Button { text: "AI Explain"; clicked => { root.ai-explain(); } }
                             }
                             Text { text: "Selected path"; color: #7c8a99; font-size: 11px; }
                             Rectangle {

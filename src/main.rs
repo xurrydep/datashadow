@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod cleaning;
 mod commands;
 mod error;
@@ -280,6 +281,37 @@ fn main() -> Result<(), slint::PlatformError> {
             let recent = history::load_recent(10);
             app.set_history_text(format_history(&recent).into());
             app.set_status_text(format!("History refreshed ({} entries).", recent.len()).into());
+        });
+    }
+
+    {
+        let weak = weak.clone();
+        app.on_ai_explain(move || {
+            let Some(app) = weak.upgrade() else { return; };
+            let path = app.get_selected_path().to_string();
+            if path.is_empty() || path == "No file selected yet." {
+                app.set_error_text("Select a file first.".into());
+                return;
+            }
+            app.set_error_text("".into());
+            app.set_status_text("Preparing AI explanation (metadata summary only)...".into());
+            let weak_for_thread = weak.clone();
+            std::thread::spawn(move || {
+                let result = file_info::analyze_file(&path).and_then(|r| ai::explain_result(&r));
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(app) = weak_for_thread.upgrade() else { return; };
+                    match result {
+                        Ok(text) => {
+                            app.set_status_text("AI explanation ready (shown in warnings panel).".into());
+                            app.set_error_text(text.into());
+                        }
+                        Err(err) => {
+                            app.set_error_text(format!("[{:?}] {}", err.code, err.message).into());
+                            app.set_status_text("AI explanation unavailable.".into());
+                        }
+                    }
+                });
+            });
         });
     }
 

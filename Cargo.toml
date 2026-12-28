@@ -16,6 +16,7 @@ zip = { version = "2.2", default-features = false, features = ["deflate"] }
 tar = "0.4"
 flate2 = { version = "1.0", default-features = false, features = ["rust_backend"] }
 sha2 = "0.10"
+ureq = { version = "2.10", features = ["json"] }
 
 [build-dependencies]
 slint-build = "1.8"
