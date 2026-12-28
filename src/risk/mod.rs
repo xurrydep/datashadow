@@ -97,4 +97,15 @@ mod tests {
         assert!(f.cleanable);
         assert!(!f.reason.is_empty());
     }
+
+    #[test]
+    fn fills_missing_fields() {
+        let mut f = base();
+        f.reason.clear(); f.impact.clear(); f.recommendation.clear(); f.location.clear();
+        let f = normalize_finding(f);
+        assert!(!f.reason.is_empty());
+        assert!(!f.impact.is_empty());
+        assert!(!f.recommendation.is_empty());
+        assert_eq!(f.location, "file");
+    }
 }

@@ -181,9 +181,39 @@ fn map_io(err: std::io::Error, path: &Path) -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::file_info::{AnalysisResult, AnalysisStatus, AnalysisSummary, FileInfo};
+
+    fn sample() -> AnalysisResult {
+        AnalysisResult {
+            schema_version: "1.0".into(),
+            file: FileInfo {
+                path: "C:/tmp/photo.jpg".into(), name: "photo.jpg".into(), extension: "jpg".into(),
+                size_bytes: 10, mime_hint: Some("image/jpeg".into()), modified_at: None, created_at: None, readonly: false,
+            },
+            source_sha256: Some("abc".into()),
+            status: AnalysisStatus::Ok,
+            findings: vec![],
+            errors: vec![],
+            summary: AnalysisSummary { total: 0, critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+        }
+    }
+
     #[test]
     fn report_path_has_name() {
         let p = default_report_path("C:/tmp/photo.jpg", "json");
         assert!(p.to_string_lossy().contains("photo_datashadow_report.json"));
+    }
+
+    #[test]
+    fn renders_html_and_pdf() {
+        let html = render_html(&sample());
+        assert!(html.contains("DataShadow Analysis Report"));
+        let pdf = render_simple_pdf(&sample());
+        assert!(pdf.starts_with(b"%PDF-1.4"));
+    }
+
+    #[test]
+    fn csv_escapes() {
+        assert_eq!(csv_escape("a,b"), "\"a,b\"");
     }
 }
