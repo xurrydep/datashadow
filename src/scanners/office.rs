@@ -63,6 +63,15 @@ pub fn scan_office(path: &str, detected_kind: &str, extension: &str) -> Option<S
             "Last printed timestamp reveals usage history.",
             "May expose workflow timing.",
             "Remove timestamps if timing is sensitive.", &mut findings, "docProps/core.xml");
+        extract_tag(&xml, "dc:subject", "office.subject", "Subject", RiskLevel::Low,
+            "Subject metadata may contain sensitive context.",
+            "May expose project or document context.", "Remove if not needed.", &mut findings, "docProps/core.xml");
+        extract_tag(&xml, "dc:description", "office.description", "Description", RiskLevel::Low,
+            "Description metadata may contain sensitive context.",
+            "May expose internal notes or context.", "Remove if not needed.", &mut findings, "docProps/core.xml");
+        extract_tag(&xml, "cp:keywords", "office.keywords", "Keywords", RiskLevel::Low,
+            "Keywords may reveal sensitive topics or project names.",
+            "May expose internal terminology.", "Remove if not needed.", &mut findings, "docProps/core.xml");
     }
 
     // docProps/app.xml
@@ -123,7 +132,24 @@ pub fn scan_office(path: &str, detected_kind: &str, extension: &str) -> Option<S
 
     // Comments
     for name in ["word/comments.xml", "word/commentsExtended.xml", "xl/comments1.xml", "ppt/comments/comment1.xml"] {
-        if entry_exists(&mut archive, name) {
+        if let Some(xml) = read_entry_to_string(&mut archive, name, &mut errors) {
+            findings.push(finding(
+                "office.comments", "Comments Present", &format!("Comment content found in {}", name),
+                name, RiskLevel::Medium,
+                "Document contains comments which may include review notes.",
+                "May expose reviewer names, internal notes, or sensitive discussion.",
+                "Review and remove comments before sharing.", true, "office_scanner",
+            ));
+            for author in extract_attr_values(&xml, "w:author") {
+                findings.push(finding(
+                    "office.comment_author", "Comment Author", &author,
+                    name, RiskLevel::Medium,
+                    "Comment author name may identify a person.",
+                    "May expose reviewer identity.",
+                    "Remove comments or personal metadata before sharing.", true, "office_scanner",
+                ));
+            }
+        } else if entry_exists(&mut archive, name) {
             findings.push(finding(
                 "office.comments", "Comments Present", &format!("Comment content found in {}", name),
                 name, RiskLevel::Medium,
@@ -235,6 +261,25 @@ fn extract_tag(xml: &str, tag: &str, key: &str, label: &str, risk: RiskLevel, re
     findings.push(finding(key, label, value, location, risk, reason, impact, recommendation, true, "office_scanner"));
 }
 
+fn extract_attr_values(xml: &str, attr: &str) -> Vec<String> {
+    let needle = format!("{}=\"", attr);
+    let mut out = Vec::new();
+    let mut rest = xml;
+    while let Some(pos) = rest.find(&needle) {
+        let after = &rest[pos + needle.len()..];
+        if let Some(end) = after.find('"') {
+            let val = after[..end].trim();
+            if !val.is_empty() && !out.iter().any(|v: &String| v == val) {
+                out.push(val.to_string());
+            }
+            rest = &after[end + 1..];
+        } else {
+            break;
+        }
+    }
+    out
+}
+
 fn finding(key: &str, label: &str, value: &str, location: &str, risk: RiskLevel, reason: &str, impact: &str, recommendation: &str, cleanable: bool, source: &str) -> Finding {
     Finding {
         id: format!("{}:{}", key, value.chars().take(24).collect::<String>()),
@@ -265,5 +310,12 @@ mod tests {
         assert_eq!(findings.len(), 2);
         assert_eq!(findings[0].value, "Alice");
         assert_eq!(findings[1].value, "Bob");
+    }
+
+    #[test]
+    fn extracts_comment_authors() {
+        let xml = r#"<w:comments><w:comment w:author="Alice" w:id="1"/><w:comment w:author="Bob" w:id="2"/><w:comment w:author="Alice" w:id="3"/></w:comments>"#;
+        let authors = extract_attr_values(xml, "w:author");
+        assert_eq!(authors, vec!["Alice".to_string(), "Bob".to_string()]);
     }
 }
