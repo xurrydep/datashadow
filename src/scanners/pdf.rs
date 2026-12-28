@@ -69,6 +69,12 @@ fn scan_pdf_bytes(bytes: &[u8]) -> ScanReport {
             "Creation date reveals when the document was created.", "May expose timeline information."),
         ("/moddate", "pdf.mod_date", "PDF Modification Date", RiskLevel::Low,
             "Modification date reveals editing timeline.", "May expose workflow timing."),
+        ("/title", "pdf.title", "PDF Title", RiskLevel::Low,
+            "Title metadata may contain sensitive context.", "May expose document subject or internal naming."),
+        ("/subject", "pdf.subject", "PDF Subject", RiskLevel::Low,
+            "Subject metadata may contain sensitive context.", "May expose internal context."),
+        ("/keywords", "pdf.keywords", "PDF Keywords", RiskLevel::Low,
+            "Keywords may reveal sensitive topics.", "May expose internal terminology or project names."),
     ] {
         if lower.contains(needle) {
             let value = extract_pdf_string_value(&content, needle).unwrap_or_else(|| "Present".to_string());

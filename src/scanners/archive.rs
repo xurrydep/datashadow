@@ -21,18 +21,21 @@ pub fn scan_archive(path: &str, detected_kind: &str, extension: &str) -> Option<
     let is_tgz = ext == "tgz" || (ext == "gz" && path.to_ascii_lowercase().ends_with(".tar.gz"));
     let is_gz = ext == "gz" && !is_tgz;
     let is_7z = ext == "7z" || detected_kind == "application/x-7z-compressed";
+    let is_rar = ext == "rar";
 
-    if !(is_zip || is_tar || is_tgz || is_gz || is_7z) {
+    if !(is_zip || is_tar || is_tgz || is_gz || is_7z || is_rar) {
         return None;
     }
 
-    if is_7z {
+    if is_7z || is_rar {
+        let label = if is_rar { "RAR Archive Detected" } else { "7Z Archive Detected" };
+        let key = if is_rar { "archive.rar" } else { "archive.7z" };
         return Some(ScanReport {
-            findings: vec![finding("archive.7z", "7Z Archive Detected", "7Z container detected", "archive", RiskLevel::Info,
-                "7Z archive was detected.",
+            findings: vec![finding(key, label, "Archive container detected", "archive", RiskLevel::Info,
+                "Archive was detected.",
                 "Archive contents may contain sensitive files or metadata.",
-                "Deep 7Z listing is not yet implemented. Extract and scan contents carefully in a controlled environment.", false, "archive_scanner")],
-            errors: vec!["7Z deep listing is not implemented yet (Phase 3 extension).".to_string()],
+                "Deep listing for this format is not fully implemented. Extract and scan contents carefully in a controlled environment.", false, "archive_scanner")],
+            errors: vec!["Deep listing for this archive format is not fully implemented yet.".to_string()],
         });
     }
 

@@ -190,6 +190,28 @@ pub fn scan_office(path: &str, detected_kind: &str, extension: &str) -> Option<S
         }
     }
 
+    // ODF tracked changes / annotations (basic)
+    if let Some(xml) = read_entry_to_string(&mut archive, "content.xml", &mut errors) {
+        if xml.contains("text:tracked-changes") || xml.contains("track-changes") {
+            findings.push(finding(
+                "office.tracked_changes", "Tracked Changes Present", "Tracked change markers detected",
+                "content.xml", RiskLevel::High,
+                "Tracked changes can reveal prior content and edit history.",
+                "May expose deleted/modified text that should not be shared.",
+                "Accept/reject changes and remove revision markup before sharing.", true, "office_scanner",
+            ));
+        }
+        if xml.contains("office:annotation") {
+            findings.push(finding(
+                "office.comments", "Comments/Annotations Present", "Annotation markers detected in content.xml",
+                "content.xml", RiskLevel::Medium,
+                "Document contains comments/annotations.",
+                "May expose reviewer notes or internal discussion.",
+                "Review and remove comments before sharing.", true, "office_scanner",
+            ));
+        }
+    }
+
     // Macros
     for name in ["word/vbaProject.bin", "xl/vbaProject.bin", "ppt/vbaProject.bin"] {
         if entry_exists(&mut archive, name) {
