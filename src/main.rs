@@ -18,6 +18,10 @@ slint::include_modules!();
 fn main() -> Result<(), slint::PlatformError> {
     let app = AppWindow::new()?;
     let weak = app.as_weak();
+    let recent = history::load_recent(10);
+    if !recent.is_empty() {
+        app.set_status_text(format!("Ready. {} recent scan(s) in local history.", recent.len()).into());
+    }
 
     {
         let weak = weak.clone();
@@ -106,6 +110,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     match result {
                         Ok(cmp) => {
                             let r = &cmp.cleaning;
+                            let _ = history::save_analysis(&cmp.after);
                             app.set_status_text(format!(
                                 "Cleaned copy: {} | SHA256 {} -> {} | findings: {} -> {} (removed: {})",
                                 r.cleaned_path,
@@ -150,6 +155,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     match result {
                         Ok(cmp) => {
                             let r = &cmp.cleaning;
+                            let _ = history::save_analysis(&cmp.after);
                             app.set_status_text(format!(
                                 "GPS-cleaned copy: {} | SHA256 {} -> {} | findings: {} -> {} (removed: {})",
                                 r.cleaned_path, &r.source_sha256[..12], &r.cleaned_sha256[..12],
@@ -189,6 +195,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     match result {
                         Ok(cmp) => {
                             let r = &cmp.cleaning;
+                            let _ = history::save_analysis(&cmp.after);
                             app.set_status_text(format!(
                                 "Author-cleaned copy: {} | SHA256 {} -> {} | findings: {} -> {} (removed: {})",
                                 r.cleaned_path, &r.source_sha256[..12], &r.cleaned_sha256[..12],
