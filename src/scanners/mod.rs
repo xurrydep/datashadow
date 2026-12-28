@@ -7,6 +7,9 @@ pub mod pdf;
 
 use crate::error::AppError;
 use crate::models::file_info::{AnalysisResult, AnalysisStatus, FileInfo, Finding};
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::io::Read;
 
 pub struct ScanReport {
     pub findings: Vec<Finding>,
@@ -70,6 +73,7 @@ pub fn scan_file(info: &FileInfo) -> ScanReport {
 }
 
 pub fn build_analysis_result(info: FileInfo) -> Result<AnalysisResult, AppError> {
+    let source_sha256 = sha256_file(&info.path).ok();
     let report = scan_file(&info);
     let summary = crate::models::file_info::AnalysisSummary::from_findings(&report.findings);
     let status = if report.errors.is_empty() {
@@ -81,6 +85,7 @@ pub fn build_analysis_result(info: FileInfo) -> Result<AnalysisResult, AppError>
     Ok(AnalysisResult {
         schema_version: "1.0".to_string(),
         file: info,
+        source_sha256,
         status,
         findings: report.findings,
         errors: report.errors,
@@ -110,4 +115,16 @@ fn risk_rank(risk: &crate::models::file_info::RiskLevel) -> u8 {
         crate::models::file_info::RiskLevel::Low => 3,
         crate::models::file_info::RiskLevel::Info => 4,
     }
+}
+
+fn sha256_file(path: &str) -> Result<String, std::io::Error> {
+    let mut file = fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 8192];
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 { break; }
+        hasher.update(&buf[..n]);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
 }

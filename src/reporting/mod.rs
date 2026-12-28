@@ -65,7 +65,7 @@ fn render_html(r: &AnalysisResult) -> String {
     format!("<!doctype html><html><head><meta charset=\"utf-8\"><title>DataShadow Report</title>
 <style>body{{font-family:Segoe UI,Arial,sans-serif;background:#0b0f14;color:#e5edf5;padding:24px}} .card{{background:#111821;border:1px solid #223041;border-radius:10px;padding:16px;margin-bottom:16px}} table{{width:100%;border-collapse:collapse}} th,td{{border-bottom:1px solid #223041;padding:8px;text-align:left;vertical-align:top;font-size:13px}} th{{color:#93a4b8}} code{{color:#93c5fd}}</style></head>
 <body><h1>DataShadow Analysis Report</h1>
-<div class=\"card\"><h2>File</h2><p><b>Name:</b> {name}</p><p><b>Path:</b> {path}</p><p><b>Size:</b> {size} bytes</p><p><b>Status:</b> {status}</p></div>
+<div class=\"card\"><h2>File</h2><p><b>Name:</b> {name}</p><p><b>Path:</b> {path}</p><p><b>Size:</b> {size} bytes</p><p><b>SHA-256:</b> {hash}</p><p><b>Status:</b> {status}</p></div>
 <div class=\"card\"><h2>Summary</h2><p>Total: {total} | Critical: {critical} | High: {high} | Medium: {medium} | Low: {low} | Info: {info}</p></div>
 <div class=\"card\"><h2>Findings</h2><table><thead><tr><th>Risk</th><th>Category</th><th>Finding</th><th>Value</th><th>Source</th><th>Recommendation</th></tr></thead><tbody>{rows}</tbody></table></div>
 <div class=\"card\"><h2>Errors / Warnings</h2><ul>{errors}</ul></div>
@@ -73,6 +73,7 @@ fn render_html(r: &AnalysisResult) -> String {
         name = esc(&r.file.name),
         path = esc(&r.file.path),
         size = r.file.size_bytes,
+        hash = esc(r.source_sha256.as_deref().unwrap_or("n/a")),
         status = esc(&format!("{:?}", r.status).to_uppercase()),
         total = r.summary.total, critical = r.summary.critical, high = r.summary.high, medium = r.summary.medium, low = r.summary.low, info = r.summary.info,
         rows = rows,

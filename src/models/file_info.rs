@@ -83,6 +83,7 @@ impl AnalysisSummary {
 pub struct AnalysisResult {
     pub schema_version: String,
     pub file: FileInfo,
+    pub source_sha256: Option<String>,
     pub status: AnalysisStatus,
     pub findings: Vec<Finding>,
     pub errors: Vec<String>,
@@ -101,6 +102,7 @@ impl AnalysisResult {
         Self {
             schema_version: "1.0".to_string(),
             file,
+            source_sha256: None,
             status,
             findings,
             errors,
