@@ -36,6 +36,7 @@ export component AppWindow inherits Window {
     callback pick-file();
     callback analyze-file();
     callback clean-copy();
+    callback clean-gps();
     callback export-report();
     callback export-html();
     callback export-csv();
@@ -123,6 +124,7 @@ export component AppWindow inherits Window {
                                 Button { text: "Choose File"; clicked => { root.pick-file(); } }
                                 Button { text: "Start Analysis"; clicked => { root.analyze-file(); } }
                                 Button { text: "Create Cleaned Copy"; clicked => { root.clean-copy(); } }
+                                Button { text: "Clean GPS Only"; clicked => { root.clean-gps(); } }
                                 Button { text: "Export JSON Report"; clicked => { root.export-report(); } }
                                 Button { text: "Export HTML Report"; clicked => { root.export-html(); } }
                                 Button { text: "Export CSV"; clicked => { root.export-csv(); } }

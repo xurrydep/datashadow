@@ -20,6 +20,13 @@ pub struct CleaningResult {
     pub notes: Vec<String>,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct CleaningOptions {
+    pub remove_all_metadata: bool,
+    pub remove_gps: bool,
+    pub remove_author: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CleaningComparison {
     pub cleaning: CleaningResult,
@@ -30,6 +37,10 @@ pub struct CleaningComparison {
 }
 
 pub fn clean_metadata_copy(path: &str) -> Result<CleaningResult, AppError> {
+    clean_metadata_copy_with_options(path, &CleaningOptions { remove_all_metadata: true, remove_gps: false, remove_author: false })
+}
+
+pub fn clean_metadata_copy_with_options(path: &str, options: &CleaningOptions) -> Result<CleaningResult, AppError> {
     let src = PathBuf::from(path.trim());
     if !src.is_absolute() {
         return Err(AppError::invalid_path("File path must be absolute."));
@@ -48,8 +59,24 @@ pub fn clean_metadata_copy(path: &str) -> Result<CleaningResult, AppError> {
 
     let mut notes = Vec::new();
     let tool = if let Some(exiftool) = resolve_exiftool() {
-        let output = Command::new(&exiftool)
-            .arg("-all=")
+        let mut cmd = Command::new(&exiftool);
+        if options.remove_all_metadata {
+            cmd.arg("-all=");
+            notes.push("Metadata removal attempted with ExifTool (-all=).".to_string());
+        } else {
+            if options.remove_gps {
+                cmd.arg("-gps:all=");
+                notes.push("GPS/location metadata removal attempted (-gps:all=).".to_string());
+            }
+            if options.remove_author {
+                cmd.arg("-author=").arg("-creator=").arg("-xmp:creator=").arg("-dc:creator=").arg("-artist=").arg("-copyright=");
+                notes.push("Author/creator metadata removal attempted.".to_string());
+            }
+            if !options.remove_gps && !options.remove_author {
+                return Err(AppError::invalid_path("No cleaning option selected."));
+            }
+        }
+        let output = cmd
             .arg("-o")
             .arg(&cleaned_path)
             .arg("--")
@@ -62,7 +89,6 @@ pub fn clean_metadata_copy(path: &str) -> Result<CleaningResult, AppError> {
             let msg = if !stderr.is_empty() { stderr } else { stdout };
             return Err(AppError::internal(format!("ExifTool cleaning failed: {}", msg)));
         }
-        notes.push("Metadata removal attempted with ExifTool (-all=).".to_string());
         notes.push("Original file was preserved; cleaned copy was created.".to_string());
         "exiftool".to_string()
     } else {
@@ -88,8 +114,12 @@ pub fn clean_metadata_copy(path: &str) -> Result<CleaningResult, AppError> {
 }
 
 pub fn clean_and_compare(path: &str) -> Result<CleaningComparison, AppError> {
+    clean_and_compare_with_options(path, &CleaningOptions { remove_all_metadata: true, remove_gps: false, remove_author: false })
+}
+
+pub fn clean_and_compare_with_options(path: &str, options: &CleaningOptions) -> Result<CleaningComparison, AppError> {
     let before = file_info::analyze_file(path)?;
-    let cleaning = clean_metadata_copy(path)?;
+    let cleaning = clean_metadata_copy_with_options(path, options)?;
     let after = file_info::analyze_file(&cleaning.cleaned_path)?;
 
     let before_keys: std::collections::HashSet<String> = before
