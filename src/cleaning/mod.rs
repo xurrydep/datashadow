@@ -105,7 +105,15 @@ pub fn clean_and_compare(path: &str) -> Result<CleaningComparison, AppError> {
     let removed_findings = before_keys.difference(&after_keys).count();
     let remaining_findings = after.findings.len();
 
-    Ok(CleaningComparison { cleaning, before, after, removed_findings, remaining_findings })
+    let mut comparison = CleaningComparison { cleaning, before, after, removed_findings, remaining_findings };
+    let report_path = PathBuf::from(format!("{}.comparison.json", comparison.cleaning.cleaned_path));
+    if let Ok(json) = serde_json::to_string_pretty(&comparison) {
+        if fs::write(&report_path, json).is_ok() {
+            comparison.cleaning.notes.push(format!("Comparison report saved: {}", report_path.to_string_lossy()));
+        }
+    }
+
+    Ok(comparison)
 }
 
 fn default_cleaned_path(src: &Path) -> PathBuf {
