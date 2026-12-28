@@ -34,6 +34,7 @@ export component AppWindow inherits Window {
 
     callback pick-file();
     callback analyze-file();
+    callback clean-copy();
 
     HorizontalBox {
         padding: 0;
@@ -117,6 +118,7 @@ export component AppWindow inherits Window {
                                 spacing: 10px;
                                 Button { text: "Choose File"; clicked => { root.pick-file(); } }
                                 Button { text: "Start Analysis"; clicked => { root.analyze-file(); } }
+                                Button { text: "Create Cleaned Copy"; clicked => { root.clean-copy(); } }
                             }
                             Text { text: "Selected path"; color: #7c8a99; font-size: 11px; }
                             Rectangle {

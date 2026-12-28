@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cleaning;
 mod commands;
 mod error;
 mod models;
@@ -76,6 +77,42 @@ fn main() -> Result<(), slint::PlatformError> {
                             app.set_error_text(format!("[{:?}] {}", err.code, err.message).into());
                             app.set_status_text("Analysis failed.".into());
                             app.set_analysis_status("ERROR".into());
+                        }
+                    }
+                });
+            });
+        });
+    }
+
+    {
+        let weak = weak.clone();
+        app.on_clean_copy(move || {
+            let Some(app) = weak.upgrade() else { return; };
+            let path = app.get_selected_path().to_string();
+            if path.is_empty() || path == "No file selected yet." {
+                app.set_error_text("Select a file first.".into());
+                return;
+            }
+            app.set_error_text("".into());
+            app.set_status_text("Creating cleaned copy locally...".into());
+            let weak_for_thread = weak.clone();
+            std::thread::spawn(move || {
+                let result = cleaning::clean_metadata_copy(&path);
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(app) = weak_for_thread.upgrade() else { return; };
+                    match result {
+                        Ok(r) => {
+                            app.set_status_text(format!(
+                                "Cleaned copy created: {} (SHA256: {} -> {})",
+                                r.cleaned_path, &r.source_sha256[..12], &r.cleaned_sha256[..12]
+                            ).into());
+                            if !r.notes.is_empty() {
+                                app.set_error_text(r.notes.join(" | ").into());
+                            }
+                        }
+                        Err(err) => {
+                            app.set_error_text(format!("[{:?}] {}", err.code, err.message).into());
+                            app.set_status_text("Cleaning failed.".into());
                         }
                     }
                 });
