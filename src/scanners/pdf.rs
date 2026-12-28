@@ -148,6 +148,17 @@ fn scan_pdf_bytes(bytes: &[u8]) -> ScanReport {
         ));
     }
 
+    // Digital signatures
+    if lower.contains("/sig") || lower.contains("/bytessignature") {
+        findings.push(finding(
+            "pdf.signature", "Digital Signature Marker", "Signature-related markers detected",
+            "PDF signature objects", RiskLevel::Info,
+            "PDF may contain digital signatures.",
+            "Signatures can contain signer identity/certificate metadata.",
+            "Review signature metadata before sharing.", false, "pdf_scanner",
+        ));
+    }
+
     // XMP metadata
     if lower.contains("/metadata") || lower.contains("xmp") {
         findings.push(finding(
@@ -242,7 +253,7 @@ mod tests {
 
     #[test]
     fn detects_pdf_markers() {
-        let pdf = b"%PDF-1.7\n1 0 obj << /Author (Alice) /Producer (TestProd) >> endobj\n<< /Annots [] /JavaScript <<>> /EmbeddedFiles <<>> >>\n%%EOF\n%%EOF\n";
+        let pdf = b"%PDF-1.7\n1 0 obj << /Author (Alice) /Producer (TestProd) >> endobj\n<< /Annots [<< /Subtype /Redact >>] /JavaScript <<>> /EmbeddedFiles <<>> /OCProperties <<>> >>\n%%EOF\n%%EOF\n";
         let report = scan_pdf_bytes(pdf);
         assert!(report.findings.iter().any(|f| f.key == "pdf.version"));
         assert!(report.findings.iter().any(|f| f.key == "pdf.author"));
@@ -250,5 +261,7 @@ mod tests {
         assert!(report.findings.iter().any(|f| f.key == "pdf.embedded_files"));
         assert!(report.findings.iter().any(|f| f.key == "pdf.annotations"));
         assert!(report.findings.iter().any(|f| f.key == "pdf.incremental_updates"));
+        assert!(report.findings.iter().any(|f| f.key == "pdf.redaction_annotation"));
+        assert!(report.findings.iter().any(|f| f.key == "pdf.layers"));
     }
 }
