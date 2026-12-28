@@ -36,6 +36,7 @@ export component AppWindow inherits Window {
     callback analyze-file();
     callback clean-copy();
     callback export-report();
+    callback export-html();
 
     HorizontalBox {
         padding: 0;
@@ -121,6 +122,7 @@ export component AppWindow inherits Window {
                                 Button { text: "Start Analysis"; clicked => { root.analyze-file(); } }
                                 Button { text: "Create Cleaned Copy"; clicked => { root.clean-copy(); } }
                                 Button { text: "Export JSON Report"; clicked => { root.export-report(); } }
+                                Button { text: "Export HTML Report"; clicked => { root.export-html(); } }
                             }
                             Text { text: "Selected path"; color: #7c8a99; font-size: 11px; }
                             Rectangle {
