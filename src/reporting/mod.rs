@@ -21,6 +21,14 @@ pub fn export_html_report(path: &str) -> Result<String, AppError> {
     Ok(out_path.to_string_lossy().to_string())
 }
 
+pub fn export_pdf_report(path: &str) -> Result<String, AppError> {
+    let result = file_info::analyze_file(path)?;
+    let out_path = default_report_path(path, "pdf");
+    let pdf = render_simple_pdf(&result);
+    fs::write(&out_path, pdf).map_err(|e| map_io(e, &out_path))?;
+    Ok(out_path.to_string_lossy().to_string())
+}
+
 pub fn export_csv_report(path: &str) -> Result<String, AppError> {
     let result = file_info::analyze_file(path)?;
     let out_path = default_report_path(path, "csv");
@@ -83,6 +91,64 @@ fn render_html(r: &AnalysisResult) -> String {
 
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+fn render_simple_pdf(r: &AnalysisResult) -> Vec<u8> {
+    // Minimal single-page text PDF (best-effort, no external deps).
+    let mut lines: Vec<String> = Vec::new();
+    lines.push("DataShadow Analysis Report".to_string());
+    lines.push(format!("File: {}", r.file.name));
+    lines.push(format!("Path: {}", r.file.path));
+    lines.push(format!("SHA-256: {}", r.source_sha256.clone().unwrap_or_else(|| "n/a".to_string())));
+    lines.push(format!("Status: {:?}  Total: {}  C:{} H:{} M:{} L:{} I:{}", r.status, r.summary.total, r.summary.critical, r.summary.high, r.summary.medium, r.summary.low, r.summary.info));
+    lines.push("Findings:".to_string());
+    for f in r.findings.iter().take(40) {
+        lines.push(format!("- [{:?}] {}: {}", f.risk, f.label, f.value.replace('\n', " ")));
+    }
+    if r.findings.is_empty() { lines.push("- No findings produced by enabled scanners.".to_string()); }
+
+    let mut content = String::from("BT\n/F1 10 Tf\n50 800 Td\n");
+    for (i, line) in lines.iter().enumerate() {
+        let safe = pdf_escape(line);
+        if i == 0 {
+            content.push_str(&format!("({}) Tj\n", safe));
+        } else {
+            content.push_str(&format!("0 -14 Td\n({}) Tj\n", safe));
+        }
+    }
+    content.push_str("ET\n");
+
+    let objects = vec![
+        "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n".to_string(),
+        "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n".to_string(),
+        "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n".to_string(),
+        "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n".to_string(),
+        format!("5 0 obj << /Length {} >> stream\n{}endstream\nendobj\n", content.len(), content),
+    ];
+
+    let mut out = String::from("%PDF-1.4\n");
+    let mut offsets: Vec<usize> = vec![0];
+    for obj in &objects {
+        offsets.push(out.len());
+        out.push_str(obj);
+    }
+    let xref_pos = out.len();
+    out.push_str(&format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1));
+    for off in offsets.iter().skip(1) {
+        out.push_str(&format!("{:010} 00000 n \n", off));
+    }
+    out.push_str(&format!("trailer << /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n", objects.len() + 1, xref_pos));
+    out.into_bytes()
+}
+
+fn pdf_escape(s: &str) -> String {
+    s.chars().map(|c| match c {
+        '\\' => "\\\\".to_string(),
+        '(' => "\\(".to_string(),
+        ')' => "\\)".to_string(),
+        c if c.is_ascii() && !c.is_ascii_control() => c.to_string(),
+        _ => "?".to_string(),
+    }).collect::<String>()
 }
 
 fn csv_escape(s: &str) -> String {

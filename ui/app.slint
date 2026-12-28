@@ -43,6 +43,7 @@ export component AppWindow inherits Window {
     callback export-report();
     callback export-html();
     callback export-csv();
+    callback export-pdf();
     callback refresh-history();
     callback ai-explain();
     callback set-page(string);
@@ -152,6 +153,7 @@ export component AppWindow inherits Window {
                                 Button { text: "Export JSON Report"; clicked => { root.export-report(); } }
                                 Button { text: "Export HTML Report"; clicked => { root.export-html(); } }
                                 Button { text: "Export CSV"; clicked => { root.export-csv(); } }
+                                Button { text: "Export PDF"; clicked => { root.export-pdf(); } }
                                 Button { text: "AI Explain"; clicked => { root.ai-explain(); } }
                             }
                             Text { text: "Selected path"; color: #7c8a99; font-size: 11px; }
