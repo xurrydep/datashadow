@@ -94,21 +94,29 @@ fn main() -> Result<(), slint::PlatformError> {
                 return;
             }
             app.set_error_text("".into());
-            app.set_status_text("Creating cleaned copy locally...".into());
+            app.set_status_text("Creating cleaned copy and re-analyzing...".into());
             let weak_for_thread = weak.clone();
             std::thread::spawn(move || {
-                let result = cleaning::clean_metadata_copy(&path);
+                let result = cleaning::clean_and_compare(&path);
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(app) = weak_for_thread.upgrade() else { return; };
                     match result {
-                        Ok(r) => {
+                        Ok(cmp) => {
+                            let r = &cmp.cleaning;
                             app.set_status_text(format!(
-                                "Cleaned copy created: {} (SHA256: {} -> {})",
-                                r.cleaned_path, &r.source_sha256[..12], &r.cleaned_sha256[..12]
+                                "Cleaned copy: {} | SHA256 {} -> {} | findings: {} -> {} (removed: {})",
+                                r.cleaned_path,
+                                &r.source_sha256[..12],
+                                &r.cleaned_sha256[..12],
+                                cmp.before.summary.total,
+                                cmp.after.summary.total,
+                                cmp.removed_findings
                             ).into());
-                            if !r.notes.is_empty() {
-                                app.set_error_text(r.notes.join(" | ").into());
-                            }
+                            // Show after-analysis in the UI so user sees post-clean state.
+                            apply_analysis(&app, &cmp.after);
+                            let mut notes = r.notes.clone();
+                            notes.push(format!("Size: {} -> {} bytes", r.source_size_bytes, r.cleaned_size_bytes));
+                            app.set_error_text(notes.join(" | ").into());
                         }
                         Err(err) => {
                             app.set_error_text(format!("[{:?}] {}", err.code, err.message).into());

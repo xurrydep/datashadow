@@ -1,8 +1,10 @@
+use crate::commands::file_info;
 use crate::error::AppError;
+use crate::models::file_info::AnalysisResult;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -16,6 +18,15 @@ pub struct CleaningResult {
     pub cleaned_size_bytes: u64,
     pub tool: String,
     pub notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CleaningComparison {
+    pub cleaning: CleaningResult,
+    pub before: AnalysisResult,
+    pub after: AnalysisResult,
+    pub removed_findings: usize,
+    pub remaining_findings: usize,
 }
 
 pub fn clean_metadata_copy(path: &str) -> Result<CleaningResult, AppError> {
@@ -35,7 +46,6 @@ pub fn clean_metadata_copy(path: &str) -> Result<CleaningResult, AppError> {
     let source_size_bytes = fs::metadata(&src).map_err(|e| map_io(e, &src))?.len();
     let cleaned_path = default_cleaned_path(&src);
 
-    // Prefer ExifTool for metadata removal (broad format support). Fallback: plain copy with warning.
     let mut notes = Vec::new();
     let tool = if let Some(exiftool) = resolve_exiftool() {
         let output = Command::new(&exiftool)
@@ -56,7 +66,6 @@ pub fn clean_metadata_copy(path: &str) -> Result<CleaningResult, AppError> {
         notes.push("Original file was preserved; cleaned copy was created.".to_string());
         "exiftool".to_string()
     } else {
-        // Safe fallback: copy only, no fake cleaning.
         fs::copy(&src, &cleaned_path).map_err(|e| map_io(e, &cleaned_path))?;
         notes.push("ExifTool not found. Created an exact copy only; no metadata was removed.".to_string());
         notes.push("Install ExifTool to enable metadata cleaning.".to_string());
@@ -76,6 +85,27 @@ pub fn clean_metadata_copy(path: &str) -> Result<CleaningResult, AppError> {
         tool,
         notes,
     })
+}
+
+pub fn clean_and_compare(path: &str) -> Result<CleaningComparison, AppError> {
+    let before = file_info::analyze_file(path)?;
+    let cleaning = clean_metadata_copy(path)?;
+    let after = file_info::analyze_file(&cleaning.cleaned_path)?;
+
+    let before_keys: std::collections::HashSet<String> = before
+        .findings
+        .iter()
+        .map(|f| format!("{}|{}|{}", f.category.to_ascii_lowercase(), f.label.to_ascii_lowercase(), f.value.to_ascii_lowercase()))
+        .collect();
+    let after_keys: std::collections::HashSet<String> = after
+        .findings
+        .iter()
+        .map(|f| format!("{}|{}|{}", f.category.to_ascii_lowercase(), f.label.to_ascii_lowercase(), f.value.to_ascii_lowercase()))
+        .collect();
+    let removed_findings = before_keys.difference(&after_keys).count();
+    let remaining_findings = after.findings.len();
+
+    Ok(CleaningComparison { cleaning, before, after, removed_findings, remaining_findings })
 }
 
 fn default_cleaned_path(src: &Path) -> PathBuf {
@@ -147,6 +177,20 @@ mod tests {
         f.write_all(b"hello").unwrap();
         let h = sha256_file(&path).unwrap();
         assert_eq!(h.len(), 64);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn clean_and_compare_creates_copy() {
+        let mut path = std::env::temp_dir();
+        path.push(format!("datashadow_clean_{}.txt", std::process::id()));
+        let mut f = fs::File::create(&path).unwrap();
+        f.write_all(b"hello").unwrap();
+        let cmp = clean_and_compare(path.to_string_lossy().as_ref()).unwrap();
+        assert!(Path::new(&cmp.cleaning.cleaned_path).exists());
+        assert_eq!(cmp.cleaning.source_sha256.len(), 64);
+        assert_eq!(cmp.cleaning.cleaned_sha256.len(), 64);
+        let _ = fs::remove_file(&cmp.cleaning.cleaned_path);
         let _ = fs::remove_file(path);
     }
 }
