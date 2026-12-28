@@ -4,22 +4,27 @@
 
 DataShadow is a local-first privacy and digital forensics desktop application for inspecting files before sharing them. It is designed to reveal hidden metadata and embedded information that may expose sensitive data.
 
-## Current Status (Phase 2 in progress)
+## Current Status
 
-Implemented foundation:
-- Pure Rust desktop app (Slint UI)
+Implemented:
+- Pure Rust desktop app (Slint native UI)
 - Local file selection (native dialog)
-- File info inspection (size, type hint, timestamps, permissions)
+- File info inspection (size, type hint, timestamps, permissions, SHA-256)
 - File type detection (magic bytes + extension mismatch detection)
 - Metadata scanner adapter (ExifTool JSON parsing) with graceful fallback when ExifTool is not installed
-- Normalized finding model with risk levels and summary
-- No fake findings
+- Scanners: PDF structure/metadata markers, Office (OOXML/ODF) metadata/comments/tracked changes/hidden sheets/macros/embedded objects, Archive (ZIP/TAR/TGZ) safety checks, Image structure checks, conservative text content scan (emails/URLs)
+- Central risk normalization and deduplication
+- Cleaning copy flow (all metadata, GPS-only, author-only) with ExifTool when available; copy-only fallback with explicit note
+- Before/after re-analysis comparison and comparison JSON
+- JSON/HTML/CSV report export
+- Local scan history (app data)
 
-Planned next:
-- Deeper metadata normalization and more scanner modules (PDF/Office/Image/Archive/Hidden content)
-- Risk engine refinement
-- Secure cleaning engine and before/after verification
-- Reporting
+Planned / still improving:
+- Deeper format-specific parsing and broader fixtures
+- More selective cleaning controls
+- PDF report export
+- Full multi-page UI and persistent history view
+- Optional AI explainer (user-provided API key)
 
 ## Tech Stack
 
