@@ -14,6 +14,7 @@ export component AppWindow inherits Window {
     min-height: 760px;
     background: #0b0f14;
 
+    in-out property <string> active-page: "analysis";
     in-out property <string> selected-path: "No file selected yet.";
     in-out property <string> file-name: "-";
     in-out property <string> file-size: "-";
@@ -44,6 +45,7 @@ export component AppWindow inherits Window {
     callback export-csv();
     callback refresh-history();
     callback ai-explain();
+    callback set-page(string);
 
     HorizontalBox {
         padding: 0;
@@ -73,12 +75,11 @@ export component AppWindow inherits Window {
 
                 Rectangle { height: 1px; background: #1d2733; }
 
-                Text { text: "Dashboard"; color: #7c8a99; font-size: 13px; }
-                Text { text: "New Analysis"; color: #5eead4; font-size: 13px; font-weight: 600; }
-                Text { text: "Recent Scans"; color: #7c8a99; font-size: 13px; }
-                Text { text: "Reports"; color: #7c8a99; font-size: 13px; }
-                Text { text: "Cleaning History"; color: #7c8a99; font-size: 13px; }
-                Text { text: "Settings"; color: #7c8a99; font-size: 13px; }
+                TouchArea { clicked => { root.set-page("dashboard"); } HorizontalBox { padding: 4px; Text { text: "Dashboard"; color: root.active-page == "dashboard" ? #5eead4 : #7c8a99; font-size: 13px; } } }
+                TouchArea { clicked => { root.set-page("analysis"); } HorizontalBox { padding: 4px; Text { text: "New Analysis"; color: root.active-page == "analysis" ? #5eead4 : #7c8a99; font-size: 13px; } } }
+                TouchArea { clicked => { root.set-page("history"); } HorizontalBox { padding: 4px; Text { text: "Recent Scans"; color: root.active-page == "history" ? #5eead4 : #7c8a99; font-size: 13px; } } }
+                TouchArea { clicked => { root.set-page("reports"); } HorizontalBox { padding: 4px; Text { text: "Reports"; color: root.active-page == "reports" ? #5eead4 : #7c8a99; font-size: 13px; } } }
+                TouchArea { clicked => { root.set-page("settings"); } HorizontalBox { padding: 4px; Text { text: "Settings"; color: root.active-page == "settings" ? #5eead4 : #7c8a99; font-size: 13px; } } }
 
                 Rectangle { vertical-stretch: 1; }
 
@@ -108,10 +109,28 @@ export component AppWindow inherits Window {
                 padding: 24px;
                 spacing: 16px;
 
-                Text { text: "New Analysis"; color: #f1f5f9; font-size: 28px; font-weight: 700; }
-                Text { text: "Inspect a file locally before sharing it. No content is uploaded."; color: #94a3b8; font-size: 13px; }
+                Text { text: root.active-page == "dashboard" ? "Dashboard" : root.active-page == "history" ? "Recent Scans" : root.active-page == "reports" ? "Reports" : root.active-page == "settings" ? "Settings" : "New Analysis"; color: #f1f5f9; font-size: 28px; font-weight: 700; }
+                Text { text: root.active-page == "dashboard" ? "Local overview of recent analysis activity." : root.active-page == "history" ? "Local scan history stored on this device." : root.active-page == "reports" ? "Export analysis reports locally." : root.active-page == "settings" ? "Local configuration and AI settings." : "Inspect a file locally before sharing it. No content is uploaded."; color: #94a3b8; font-size: 13px; }
 
-                HorizontalBox {
+                if root.active-page != "analysis" : Rectangle {
+                    background: #111821;
+                    border-radius: 10px;
+                    VerticalBox {
+                        padding: 18px;
+                        spacing: 10px;
+                        Text { text: root.active-page == "dashboard" ? "Dashboard" : root.active-page == "history" ? "Recent Scans" : root.active-page == "reports" ? "Reports" : "Settings"; color: #f1f5f9; font-size: 16px; font-weight: 600; }
+                        Text {
+                            text: root.active-page == "dashboard" ? "Use New Analysis to scan a file. Recent local history is shown below." :
+                                  root.active-page == "history" ? root.history-text :
+                                  root.active-page == "reports" ? "Use New Analysis to export JSON/HTML/CSV reports for a selected file." :
+                                  "AI is optional and disabled by default. Configure local config.json in the app data folder (endpoint/model/api_key/enabled). No file bytes are sent; only metadata summary is sent when enabled.";
+                            color: #cbd5e1; font-size: 12px; wrap: word-wrap;
+                        }
+                        if root.active-page == "history" : Button { text: "Refresh History"; clicked => { root.refresh-history(); } }
+                    }
+                }
+
+                if root.active-page == "analysis" : HorizontalBox {
                     spacing: 16px;
 
                     Rectangle {
@@ -180,7 +199,7 @@ export component AppWindow inherits Window {
                     }
                 }
 
-                Rectangle {
+                if root.active-page == "analysis" : Rectangle {
                     background: #111821;
                     border-radius: 10px;
                     vertical-stretch: 1;

@@ -27,6 +27,14 @@ fn main() -> Result<(), slint::PlatformError> {
 
     {
         let weak = weak.clone();
+        app.on_set_page(move |page| {
+            let Some(app) = weak.upgrade() else { return; };
+            app.set_active_page(page);
+        });
+    }
+
+    {
+        let weak = weak.clone();
         app.on_pick_file(move || {
             let Some(app) = weak.upgrade() else { return; };
             app.set_error_text("".into());
