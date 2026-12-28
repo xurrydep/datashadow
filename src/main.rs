@@ -3,6 +3,7 @@
 mod commands;
 mod error;
 mod models;
+mod risk;
 mod scanners;
 
 use commands::file_info;

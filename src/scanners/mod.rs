@@ -56,7 +56,15 @@ pub fn scan_file(info: &FileInfo) -> ScanReport {
         errors.append(&mut report.errors);
     }
 
+    // Central risk normalization (Phase 4).
+    findings = findings.into_iter().map(crate::risk::normalize_finding).collect();
+
     dedupe_findings(&mut findings);
+
+    // Stable ordering: highest risk first, then label.
+    findings.sort_by(|a, b| {
+        risk_rank(&a.risk).cmp(&risk_rank(&b.risk)).then_with(|| a.label.cmp(&b.label))
+    });
 
     ScanReport { findings, errors }
 }
@@ -92,4 +100,14 @@ fn dedupe_findings(findings: &mut Vec<Finding>) {
         );
         seen.insert(key)
     });
+}
+
+fn risk_rank(risk: &crate::models::file_info::RiskLevel) -> u8 {
+    match risk {
+        crate::models::file_info::RiskLevel::Critical => 0,
+        crate::models::file_info::RiskLevel::High => 1,
+        crate::models::file_info::RiskLevel::Medium => 2,
+        crate::models::file_info::RiskLevel::Low => 3,
+        crate::models::file_info::RiskLevel::Info => 4,
+    }
 }
