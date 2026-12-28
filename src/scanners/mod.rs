@@ -4,6 +4,7 @@ pub mod image;
 pub mod metadata;
 pub mod office;
 pub mod pdf;
+pub mod text_content;
 
 use crate::error::AppError;
 use crate::models::file_info::{AnalysisResult, AnalysisStatus, FileInfo, Finding};
@@ -54,6 +55,12 @@ pub fn scan_file(info: &FileInfo) -> ScanReport {
     }
 
     if let Some(report) = image::scan_image(&info.path, &kind.detected_kind, &info.extension) {
+        let mut report = report;
+        findings.append(&mut report.findings);
+        errors.append(&mut report.errors);
+    }
+
+    if let Some(report) = text_content::scan_text_content(&info.path, &kind.detected_kind, &info.extension) {
         let mut report = report;
         findings.append(&mut report.findings);
         errors.append(&mut report.errors);
