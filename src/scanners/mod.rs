@@ -1,5 +1,6 @@
 pub mod file_type;
 pub mod metadata;
+pub mod pdf;
 
 use crate::error::AppError;
 use crate::models::file_info::{AnalysisResult, AnalysisStatus, FileInfo, Finding};
@@ -26,6 +27,12 @@ pub fn scan_file(info: &FileInfo) -> ScanReport {
         Err(err) => {
             errors.push(format!("Metadata scanner could not run: {}", err.message));
         }
+    }
+
+    if let Some(report) = pdf::scan_pdf(&info.path, &kind.detected_kind) {
+        let mut report = report;
+        findings.append(&mut report.findings);
+        errors.append(&mut report.errors);
     }
 
     dedupe_findings(&mut findings);
@@ -55,9 +62,12 @@ pub fn build_analysis_result(info: FileInfo) -> Result<AnalysisResult, AppError>
 fn dedupe_findings(findings: &mut Vec<Finding>) {
     let mut seen = std::collections::HashSet::new();
     findings.retain(|f| {
+        // Dedupe by semantic identity to avoid repeating the same fact from multiple scanners.
         let key = format!(
-            "{}|{}|{}|{}|{}",
-            f.category, f.key, f.value, f.source, f.location
+            "{}|{}|{}",
+            f.category.to_ascii_lowercase(),
+            f.label.to_ascii_lowercase(),
+            f.value.trim().to_ascii_lowercase()
         );
         seen.insert(key)
     });
