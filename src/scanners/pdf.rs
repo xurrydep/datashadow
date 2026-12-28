@@ -159,6 +159,28 @@ fn scan_pdf_bytes(bytes: &[u8]) -> ScanReport {
         ));
     }
 
+    // Redaction annotations
+    if lower.contains("/redact") {
+        findings.push(finding(
+            "pdf.redaction_annotation", "Redaction Annotation Present", "/Redact annotation marker detected",
+            "PDF annotations", RiskLevel::High,
+            "Redaction annotations may exist but redaction may not be fully applied.",
+            "If redaction was not applied/flattened, underlying content may still be recoverable.",
+            "Verify redaction is permanently applied and re-scan the exported PDF.", false, "pdf_scanner",
+        ));
+    }
+
+    // Layers / OCG
+    if lower.contains("/ocproperties") || lower.contains("/ocg") {
+        findings.push(finding(
+            "pdf.layers", "Optional Content / Layers", "OCG/layer markers detected",
+            "PDF structure", RiskLevel::Medium,
+            "Layered content can hide or reveal information depending on viewer settings.",
+            "Hidden layers may contain sensitive content not visible by default.",
+            "Review layers and flatten/remove sensitive hidden content before sharing.", true, "pdf_scanner",
+        ));
+    }
+
     ScanReport { findings, errors: vec![] }
 }
 
