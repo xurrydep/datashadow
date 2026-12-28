@@ -1,49 +1,49 @@
-# Phase 1 — Foundation Raporu
+# Phase 1 — Foundation Report
 
-## Amaç
-Tauri 2 tabanlı, yerel çalışan DataShadow masaüstü uygulamasının temel iskeletini kurmak; dosya seçme ve temel dosya bilgisi akışını güvenli bir şekilde çalıştırılabilir hale getirmek.
+## Objective
+Set up the base Tauri 2 desktop scaffold for DataShadow and provide a safe local file-selection and basic file-info flow.
 
-## Mimari
+## Architecture
 - Frontend: React + TypeScript + Vite + Tailwind (`src/`)
 - Backend: Rust + Tauri 2 (`src-tauri/`)
-- IPC: `get_file_info`, `analyze_file` komutları
-- Veri modeli: `FileInfo`, `AnalysisResult`, `Finding`, `AnalysisSummary`
-- Detay: `docs/ARCHITECTURE.md`
+- IPC: `get_file_info`, `analyze_file` commands
+- Data model: `FileInfo`, `AnalysisResult`, `Finding`, `AnalysisSummary`
+- Details: `docs/ARCHITECTURE.md`
 
-## Uygulananlar
-- Proje klasör yapısı oluşturuldu.
-- Tauri 2 yapılandırması (`tauri.conf.json`, `capabilities/default.json`, `build.rs`) eklendi.
-- React arayüz kabuğu (sidebar + 6 sayfa) eklendi.
-- Yeni Analiz ekranında dosya seçme (`@tauri-apps/plugin-dialog`) ve backend çağrısı bağlandı.
-- Rust tarafında yol doğrulama, normal dosya kontrolü, symlink reddi, temel MIME tahmini ve RFC3339 zaman dönüşümü eklendi.
-- `analyze_file` Phase 1 iskelet sonucunu döner: gerçek bulgu üretmez, sahte veri eklemez.
+## Implemented
+- Project folder structure created.
+- Tauri 2 configuration added (`tauri.conf.json`, `capabilities/default.json`, `build.rs`).
+- React UI shell added (sidebar + 6 pages).
+- New Analysis page wired to file selection (`@tauri-apps/plugin-dialog`) and backend calls.
+- Rust path validation, regular-file checks, symlink rejection, basic MIME hinting, and RFC3339 time conversion added.
+- `analyze_file` returns a schema-valid skeleton result; it does not fabricate findings.
 
-## Testler
-Eklenen Rust birim testleri (`src-tauri/src/commands/file_info.rs`):
-- `reads_basic_file_info`: temp dosya meta bilgisi okunuyor.
-- `rejects_empty_path`: boş yol reddediliyor.
-- `rejects_missing_file`: olmayan dosya için `FILE_NOT_FOUND` dönüyor.
-- `analyze_returns_skeleton`: analiz iskeleti boş bulgu + şema ile dönüyor.
+## Tests
+Rust unit tests added (`src-tauri/src/commands/file_info.rs`):
+- `reads_basic_file_info`: reads temp file metadata.
+- `rejects_empty_path`: rejects empty path input.
+- `rejects_missing_file`: returns `FILE_NOT_FOUND` for missing file.
+- `analyze_returns_skeleton`: returns a schema-valid skeleton analysis result.
 
-## Test Sonuçları
-- `cargo check` (src-tauri): **başarısız (ortam/toolchain eksikliği)**.
-  - Cargo bağımlılıkları indirildi (crates.io erişimi çalıştı).
-  - Derleme MSVC linker eksikliği nedeniyle durdu: `link.exe not found` (Visual Studio Build Tools / C++ toolchain gerekli).
-  - Bu hata koddan değil, makinedeki derleyici araç zinciri eksikliğinden kaynaklandı.
-- `cargo test`: çalıştırılmadı (aynı linker bağımlılığı nedeniyle).
-- Frontend `npm install/build`: çalıştırılmadı (Node/npm PATH'te bulunamadı).
+## Test Results
+- `cargo check` (src-tauri): **failed (environment/toolchain limitation)**.
+  - Cargo dependencies were downloaded (crates.io access worked).
+  - Compilation stopped due to missing MSVC linker: `link.exe not found` (Visual Studio Build Tools / C++ toolchain required).
+  - This was caused by missing local build tools, not by a code issue.
+- `cargo test`: not run (same linker dependency).
+- Frontend `npm install/build`: not run (Node/npm not available in PATH).
 
-## Bilinen Eksiklikler / Riskler
-- Node/npm bu ortamda görünmüyor; frontend bağımlılık kurulumu doğrulanmadı.
-- MSVC Build Tools eksik; Windows üzerinde yerel derleme için gerekli.
-- `analyze_file` gerçek tarama yapmıyor (Phase 2-3).
-- Son taramalar/raporlar/temizleme geçmişi için kalıcı depolama yok.
-- macOS `.icns` ikonu üretilmedi (Windows öncelikli iskelet).
-- Tauri capability şeması `gen/schemas` build sırasında üretilecek.
+## Known Gaps / Risks
+- Node/npm was not available in this environment; frontend dependency install was not verified.
+- MSVC Build Tools missing; required for local Windows builds.
+- `analyze_file` does not perform real scanning (Phase 2-3).
+- No persistent storage for scan history/reports/cleaning history.
+- macOS `.icns` icon not generated (Windows-first scaffold).
+- Tauri capability schema is generated during build (`gen/schemas`).
 
-## Sonraki Adım (Phase 2)
-- Dosya türü tespiti (magic bytes + uzantı).
-- ExifTool entegrasyonu için güvenli adapter katmanı.
-- Metadata Scanner: EXIF/XMP/IPTC/ICC/temel dosya sistemi metadata normalizasyonu.
-- JSON sonuçların UI'da kategori bazlı gösterimi.
-- Fixture tabanlı Rust testleri.
+## Next Step (Phase 2)
+- File type detection (magic bytes + extension).
+- Secure adapter layer for ExifTool integration.
+- Metadata scanner: EXIF/XMP/IPTC/ICC/basic filesystem metadata normalization.
+- Category-based display of JSON results in UI.
+- Fixture-based Rust tests.

@@ -2,50 +2,55 @@
 
 **Your Files Reveal More Than You Think.**
 
-DataShadow, dosyaları paylaşmadan önce içerdikleri metadata ve gizli içerikleri yerel olarak analiz etmeyi amaçlayan bir gizlilik/forensic masaüstü uygulamasıdır.
+DataShadow is a local-first privacy and digital forensics desktop application for inspecting files before sharing them. It is designed to reveal hidden metadata and embedded information that may expose sensitive data.
 
-## Phase 1 (Foundation) Durumu
+## Current Status (Phase 2 in progress)
 
-Bu repoda Phase 1 iskeleti bulunur:
+Implemented foundation:
+- Pure Rust desktop app (Slint UI)
+- Local file selection (native dialog)
+- File info inspection (size, type hint, timestamps, permissions)
+- File type detection (magic bytes + extension mismatch detection)
+- Metadata scanner adapter (ExifTool JSON parsing) with graceful fallback when ExifTool is not installed
+- Normalized finding model with risk levels and summary
+- No fake findings
 
-- Tauri 2 + React + TypeScript + Vite + Tailwind iskeleti
-- Dark-mode öncelikli temel arayüz (Dashboard, Yeni Analiz, Son Taramalar, Raporlar, Temizleme, Ayarlar)
-- Tauri dialog ile dosya seçme akışı
-- Rust backend `get_file_info` komutu (dosya meta bilgisi)
-- Rust backend `analyze_file` iskelet komutu (gerçek tarayıcılar Phase 2'de)
-- Merkezi hata modeli ve temel güvenlik kontrolleri
+Planned next:
+- Deeper metadata normalization and more scanner modules (PDF/Office/Image/Archive/Hidden content)
+- Risk engine refinement
+- Secure cleaning engine and before/after verification
+- Reporting
 
-> Not: Phase 1'de gerçek metadata/forensic bulgusu üretilmez. Sahte bulgu gösterilmez.
+## Tech Stack
 
-## Gereksinimler
+- **Language:** Rust
+- **UI:** Slint (native desktop UI)
+- **File dialog:** rfd
+- **Metadata engine (optional external tool):** ExifTool
 
-- Node.js + npm
+## Build
+
+Prerequisites:
 - Rust toolchain (`rustup`)
-- Windows için Visual Studio Build Tools (MSVC linker)
-- Tauri 2 gereksinimleri: https://tauri.app/start/prerequisites/
-
-## Çalıştırma
+- Windows: Visual Studio Build Tools (MSVC C++ toolchain)
 
 ```bash
-npm install
-npm run tauri dev
+cargo run
 ```
 
-## Rust kontrolü
+## Tests
 
 ```bash
-cd src-tauri
-cargo check
 cargo test
 ```
 
-## Mimari
+## Security Principles
 
-Detaylı mimari ve yol haritası: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- Files are processed locally by default.
+- File contents are never executed.
+- Original files are not modified by default.
+- Missing information is never reported as found.
 
-## Güvenlik İlkesi
+## Architecture
 
-- Dosyalar varsayılan olarak yerel işlenir.
-- Dosya içeriği çalıştırılmaz.
-- Orijinal dosya temizleme akışında (Phase 5) varsayılan olarak değiştirilmez.
-- Bulunamayan bilgi "varmış gibi" gösterilmez.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).

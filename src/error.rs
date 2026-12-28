@@ -57,11 +57,11 @@ impl std::error::Error for AppError {}
 impl From<std::io::Error> for AppError {
     fn from(value: std::io::Error) -> Self {
         match value.kind() {
-            std::io::ErrorKind::NotFound => AppError::file_not_found("Dosya bulunamadı."),
+            std::io::ErrorKind::NotFound => AppError::file_not_found("File not found."),
             std::io::ErrorKind::PermissionDenied => {
-                AppError::permission_denied("Dosya erişim izni reddedildi.")
+                AppError::permission_denied("File access permission denied.")
             }
-            _ => AppError::internal(format!("Dosya okunurken hata oluştu: {}", value)),
+            _ => AppError::internal(format!("File read error: {}", value)),
         }
     }
 }

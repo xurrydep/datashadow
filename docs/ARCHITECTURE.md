@@ -1,266 +1,138 @@
-# DataShadow — Mimari ve Geliştirme Planı (Phase 1)
+# DataShadow — Architecture and Development Plan
 
-## 1. Durum Özeti
+## 1. Status Summary
 
-Bu belge Phase 1 (Foundation) kapsamını tanımlar. Amaç, tüm ürün özelliklerini aynı anda geliştirmek değil; sağlam, test edilebilir ve genişletilebilir bir iskelet kurmaktır.
+DataShadow is a local-first file privacy and forensics desktop application. The project is built in **Rust** with a native **Slint** UI (no TypeScript/Python runtime).
 
-**Phase 1 hedefi:** Çalışan bir Tauri 2 masaüstü iskeleti, React+TypeScript arayüz kabuğu, Rust backend komut katmanı ve dosya seçme akışı.
+**Current goal:** Build a solid foundation, then add analysis modules incrementally with tests and verifiable outputs.
 
-**Phase 1 dışında (bilinçli olarak ertelenen):** Gerçek metadata çıkarımı, ExifTool entegrasyonu, PDF/Office/arsiv derin analizi, risk motoru, temizleme motoru, AI, raporlama.
-
----
-
-## 2. Mimari İlkeler
-
-- **Local-first:** Analiz ve temizleme yerel çalışır; ağ çağrısı varsayılan olarak yok.
-- **Deterministik çekirdek:** Tespitler Rust backend'de doğrulanabilir motorlarla yapılır; AI yalnızca açıklama katmanıdır (opsiyonel, Phase 6).
-- **Modüler sınırlar:** Her analiz alanı bağımsız modüldür; ortak sonuç şeması üzerinden UI'ya akar.
-- **Güvenli varsayılanlar:** Orijinal dosya değiştirilmez; temizleme kopya üzerinde yapılır.
-- **Şeffaf sonuç:** "Bulunamadı" ile "tarandı ama yok" ayrımı korunur; uydurma veri üretilmez.
-- **Fail-safe:** Hatalı dosya uygulamayı çökertmez; hata kullanıcıya anlaşılır şekilde raporlanır.
+**Implemented so far (Phase 1/2 foundation):**
+- Pure Rust + Slint desktop scaffold
+- Native file picker and local file info inspection
+- File type detection (magic bytes + extension)
+- Metadata scanner adapter (ExifTool JSON parsing) with graceful fallback
+- Normalized finding/result schema
 
 ---
 
-## 3. Teknoloji Yığını (Phase 1)
+## 2. Architecture Principles
 
-| Katman | Seçim | Not |
+- **Local-first:** Analysis and cleaning run locally; no network calls by default.
+- **Deterministic core:** Findings are produced by verifiable Rust engines; AI is only an explanation layer (optional, Phase 6).
+- **Modular boundaries:** Each analysis area is an independent module; results flow to the UI through a shared schema.
+- **Safe defaults:** Original files are never modified; cleaning operates on a copy.
+- **Transparent results:** "Not found" and "not scanned" are never conflated; no fabricated data.
+- **Fail-safe:** Malformed files must not crash the app; errors are reported clearly.
+
+---
+
+## 3. Tech Stack
+
+| Layer | Choice | Notes |
 |---|---|---|
-| Desktop | Tauri 2 | Hafif, Rust backend ile doğal uyum |
-| Frontend | React 18 + TypeScript | Tip güvenli UI |
-| Bundler | Vite | Hızlı geliştirme |
-| Styling | Tailwind CSS | Tutarlı, minimalist dark UI |
-| Backend | Rust | Dosya analizi/güvenlik için uygun |
-| IPC | Tauri Commands (`invoke`) | Tipli komut sınırı |
-| Dialog | `@tauri-apps/plugin-dialog` | Yerel dosya seçme |
-| Test (ileride) | Rust `cargo test` + Playwright | Phase 1'de temel birim test altyapısı hazırlanır |
-
-**Bilinçli olarak eklenmeyenler:** State management kütüphanesi (gereksiz), UI kit bağımlılığı, veritabanı (Phase 2'de ihtiyaç doğrulanacak), ExifTool binary (Phase 2).
+| Language | Rust | Core logic, safety, single-language codebase |
+| UI | Slint | Native desktop UI |
+| File dialog | rfd | Native open-file dialog |
+| Metadata extraction | ExifTool (external, optional) | Adapter parses JSON output; missing tool is reported clearly |
+| Serialization | serde / serde_json | Stable result schema |
+| Time | chrono | RFC3339 timestamps |
 
 ---
 
-## 4. Dizin Yapısı
+## 4. Directory Structure
 
-```
+```text
 datashadow/
   docs/
     ARCHITECTURE.md
-  src/                          # React frontend
-    main.tsx
-    App.tsx
-    styles/
-      index.css
-    components/
-      Layout.tsx                # Sidebar + content shell
-      Sidebar.tsx
-      FilePicker.tsx            # Dosya seçme UI
-      RiskBadge.tsx             # Risk etiketi (paylaşılan)
-    pages/
-      DashboardPage.tsx
-      NewAnalysisPage.tsx
-      RecentScansPage.tsx
-      ReportsPage.tsx
-      CleaningHistoryPage.tsx
-      SettingsPage.tsx
-    lib/
-      tauri.ts                  # invoke wrapper'ları
-    types/
-      analysis.ts               # Paylaşılan analiz tipleri
-  src-tauri/                    # Rust backend
-    Cargo.toml
-    tauri.conf.json
-    capabilities/
-      default.json
-    icons/
-    src/
-      main.rs
-      lib.rs                    # Tauri builder + command registration
-      commands/
-        mod.rs
-        file_info.rs            # get_file_info komutu
-      models/
-        mod.rs
-        file_info.rs            # FileInfo / AnalysisResult şeması
-      error.rs                  # Merkezi hata tipi
-  index.html
-  package.json
-  vite.config.ts
-  tsconfig.json
-  tailwind.config.js
-  postcss.config.js
+    PHASE1-REPORT.md
+  ui/
+    app.slint                  # Native UI
+  src/
+    main.rs                    # UI wiring
+    error.rs                   # Centralized error type
+    commands/
+      file_info.rs             # File info + analysis entry points
+    models/
+      file_info.rs             # FileInfo / Finding / AnalysisResult schema
+    scanners/
+      mod.rs                   # Scanner orchestration
+      file_type.rs             # Magic bytes + extension detection
+      metadata.rs              # ExifTool adapter + normalization
+  build.rs
+  Cargo.toml
 ```
 
-Bu yapı Phase 2+ modüllerini doğal olarak karşılar:
-- `src-tauri/src/scanners/` (metadata, image, pdf, office, archive, hidden)
-- `src-tauri/src/risk/`
-- `src-tauri/src/cleaning/`
-- `src-tauri/src/reporting/`
+Planned modules:
+- `src/scanners/image.rs`, `pdf.rs`, `office.rs`, `archive.rs`, `hidden.rs`
+- `src/risk/`
+- `src/cleaning/`
+- `src/reporting/`
 
 ---
 
-## 5. Veri Modeli (İlk Sözleşme)
+## 5. Data Model
 
-Phase 1'de yalnızca temel dosya bilgisi döner; ancak şema Phase 2'ye genişleyecek şekilde tasarlanır.
+```rust
+RiskLevel: critical | high | medium | low | info
+AnalysisStatus: ok | partial | error
 
-```ts
-type RiskLevel = "critical" | "high" | "medium" | "low" | "info";
-
-interface FileInfo {
-  path: string;
-  name: string;
-  extension: string;
-  size_bytes: number;
-  mime_hint: string | null;
-  modified_at: string | null;
-  created_at: string | null;
-  readonly: boolean;
-}
-
-interface Finding {
-  id: string;
-  category: string;          // metadata | hidden | document | image | archive
-  key: string;               // kaynak alan (örn. exif.gps.latitude)
-  label: string;
-  value: string;
-  location: string;          // dosya içi konum / bölüm
-  risk: RiskLevel;
-  reason: string;
-  impact: string;
-  recommendation: string;
-  cleanable: boolean;
-  source: string;            // tespiti yapan motor
-}
-
-interface AnalysisResult {
-  schema_version: "1.0";
-  file: FileInfo;
-  status: "ok" | "partial" | "error";
-  findings: Finding[];
-  errors: string[];          // kısmi hatalar (çökme yerine)
-  summary: {
-    total: number;
-    critical: number;
-    high: number;
-    medium: number;
-    low: number;
-    info: number;
-  };
-}
+FileInfo { path, name, extension, size_bytes, mime_hint, modified_at, created_at, readonly }
+Finding { id, category, key, label, value, location, risk, reason, impact, recommendation, cleanable, source }
+AnalysisResult { schema_version, file, status, findings, errors, summary }
 ```
 
-**Not:** Phase 1'de `findings` boş dönebilir; UI bunu "henüz analiz çalıştırılmadı / tarayıcı modülleri Phase 2'de" şeklinde açıklar. Sahte bulgu üretilmez.
+Rules:
+- No fake findings.
+- Scanner errors are surfaced as `errors` and produce `partial` status when appropriate.
+- The same finding should not be reported twice.
 
 ---
 
-## 6. Tauri Komut Sözleşmesi (Phase 1)
+## 6. Security Controls
 
-| Komut | Girdi | Çıktı | Amaç |
-|---|---|---|---|
-| `get_file_info` | `path: string` | `FileInfo` | Seçilen dosyanın temel bilgilerini güvenli şekilde oku |
-| `analyze_file` | `path: string` | `AnalysisResult` | Phase 1'de sadece dosya bilgisi + boş bulgu iskeleti döner; Phase 2'de gerçek tarayıcılar bağlanır |
-
-Hata modeli:
-```json
-{ "code": "FILE_NOT_FOUND" | "PERMISSION_DENIED" | "UNSUPPORTED" | "INTERNAL", "message": "..." }
-```
-
-Güvenlik sınırları (Phase 1'den itibaren):
-- Yol normalize edilir; dosya varlığı ve türü kontrol edilir.
-- Sadece normal dosyalar kabul edilir (dizin/symlink özel davranışı açıkça reddedilir veya raporlanır).
-- Maksimum dosya boyutu sınırı yapılandırılabilir (varsayılan makul limit; Phase 2'de modül bazlı).
-- Dosya içeriği çalıştırılmaz.
+- Path validation (non-empty, absolute path).
+- Symlinks rejected by default.
+- Directories/non-regular files rejected.
+- File contents are never executed.
+- File size limit enforced before analysis.
+- Scanner failures are isolated (best-effort per scanner).
+- Future: archive extraction limits, parser size/time limits, path traversal protection, secure temp-file handling.
 
 ---
 
-## 7. UI Planı (Phase 1)
+## 7. Roadmap
 
-Dark-mode öncelikli, minimalist, "forensic dashboard" hissi.
+### Phase 1 — Foundation
+- [x] Rust + Slint scaffold
+- [x] Native file selection
+- [x] File info command
+- [x] Analysis result schema
+- [x] Baseline error handling
 
-**Sidebar:** Dashboard, New Analysis, Recent Scans, Reports, Cleaning History, Settings.
-**New Analysis ekranı (Phase 1 odak):**
-- Dosya seç butonu (Tauri dialog)
-- Seçilen dosyanın adı/boyutu/türü/konumu
-- "Analizi Başlat" butonu (Phase 1'de temel `get_file_info` / iskelet `analyze_file` çağrısı)
-- Sonuç alanı: dosya bilgisi kartı + "Analiz motoru Phase 2'de devreye girecek" durum mesajı
-- Boş/sahte istatistik yok
-
-**Diğer sayfalar:** Açık "henüz etkin değil / Phase X" durum ekranı; sahte veri yok.
-
----
-
-## 8. Geliştirme Yol Haritası (Modül Bazlı)
-
-### Phase 1 — Foundation (bu aşama)
-- [x] Mimari ve plan
-- [ ] Tauri 2 + Vite + React + TS iskeleti
-- [ ] Tailwind + temel dark tema
-- [ ] Sidebar/layout + sayfa iskeletleri
-- [ ] Dosya seçme (Tauri dialog)
-- [ ] `get_file_info` Rust komutu
-- [ ] `analyze_file` iskelet komutu (boş bulgu, gerçek şema)
-- [ ] Temel hata yönetimi
-- [ ] Manuel doğrulama kontrol listesi
-
-**Çıkış kriteri:** Uygulama açılır, kullanıcı dosya seçer, dosya bilgisi ekranda görünür, hata durumları çökmeden gösterilir.
-
-### Phase 2 — Core Analysis Engine
-- Dosya türü tespiti (magic bytes + uzantı)
-- Metadata Scanner (ExifTool entegrasyonu, JSON parse)
-- Normalize bulgu modeli
-- Rust birim testleri
+### Phase 2 — Core Analysis Engine (in progress)
+- [x] File type detection (magic bytes + extension)
+- [x] ExifTool metadata adapter (JSON parsing)
+- [x] Normalized findings + risk labels (initial rules)
+- [x] Graceful fallback when ExifTool is missing
+- [ ] Broader metadata field coverage and fixtures
+- [ ] Compile/test verification in a full Rust+MSVC environment
 
 ### Phase 3 — Advanced Forensics
-- Image / PDF / Office / Archive / Hidden Content tarayıcıları
-- Her modül ayrı test fixture'ları
+- Image / PDF / Office / Archive / Hidden Content scanners
 
 ### Phase 4 — Risk Engine
-- Kural tabanlı risk sınıflandırma
-- Dedup/merge
-- Gerekçe + öneri üretimi
+- Rule-based risk classification
+- Dedup/merge and explanations
 
 ### Phase 5 — Cleaning Engine
-- Kopya üzerinde temizlik
+- Copy-based cleaning
 - Before/After + SHA-256
-- Yeniden analiz doğrulaması
+- Re-analysis verification
 
 ### Phase 6 — AI Integration
-- Opsiyonel API key
-- Yalnızca kullanıcı onayıyla metadata özeti gönderimi
-- Açıklama/özet katmanı
+- Optional API key
+- User-consented metadata summary only
 
 ### Phase 7 — Quality & Release
-- Test kapsamı, performans, güvenlik denetimi
-- Paketleme (Windows öncelik)
-
----
-
-## 9. Test Stratejisi
-
-**Phase 1:**
-- `cargo check` / `cargo test` (Rust model + komut birimleri)
-- Manuel UI smoke: uygulama açılışı, dosya seçme, bilgi gösterimi, iptal/hata durumu.
-- Bozuk yol / izin yok / çok büyük dosya senaryoları.
-
-**Sonraki fazlar:**
-- Her tarayıcı için fixture tabanlı testler (gerçek örnek dosyalar).
-- Temizlik sonrası yeniden analiz testi.
-- "Bulgu yok" ile "tarayıcı çalışmadı" ayrımı testleri.
-
----
-
-## 10. Bilinen Kısıtlar (Phase 1)
-
-- Node/npm bu makinede PATH'te görünmüyor; frontend bağımlılık kurulumu ve `npm run tauri dev` çalıştırması kullanıcı ortamında doğrulanmalı.
-- Rust toolchain mevcut (`cargo 1.101.0`, `rustc 1.101.0`).
-- Phase 1 analiz sonucu gerçek metadata bulgusu içermez; bu bilinçli bir sınırdır.
-- İkonlar placeholder'dır (gerçek marka ikonları Phase 7).
-- Kalıcı geçmiş/veritabanı yok; Recent Scans/Reports Phase 2+ sonrası gerçek veriyle dolacaktır.
-
----
-
-## 11. Güvenlik Notları
-
-- Dosya yolları backend'de doğrulanır; frontend string'ine kör güvenilmez.
-- Dosya içeriği asla execute edilmez.
-- Hata mesajları iç yapıyı sızdırmadan kullanıcıya anlamlı bilgi verir.
-- Loglara dosya içeriği veya hassas metadata yazılmayacaktır.
-- Gelecek modüller için: arşiv açma limitleri, parser timeout/size limitleri, path traversal koruması zorunlu olacaktır.
+- Tests, performance, security review, packaging

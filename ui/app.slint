@@ -1,0 +1,219 @@
+import { Button, VerticalBox, HorizontalBox, ScrollView, ListView } from "std-widgets.slint";
+
+export struct FindingRow {
+    risk: string,
+    category: string,
+    label: string,
+    value: string,
+    source: string,
+}
+
+export component AppWindow inherits Window {
+    title: "DataShadow";
+    min-width: 1180px;
+    min-height: 760px;
+    background: #0b0f14;
+
+    in-out property <string> selected-path: "No file selected yet.";
+    in-out property <string> file-name: "-";
+    in-out property <string> file-size: "-";
+    in-out property <string> file-type: "-";
+    in-out property <string> file-modified: "-";
+    in-out property <string> file-created: "-";
+    in-out property <string> file-readonly: "-";
+    in-out property <string> status-text: "Ready. Select a file to begin.";
+    in-out property <string> analysis-status: "IDLE";
+    in-out property <string> error-text: "";
+    in-out property <int> total-count: 0;
+    in-out property <int> critical-count: 0;
+    in-out property <int> high-count: 0;
+    in-out property <int> medium-count: 0;
+    in-out property <int> low-count: 0;
+    in-out property <int> info-count: 0;
+    in-out property <[FindingRow]> findings: [];
+
+    callback pick-file();
+    callback analyze-file();
+
+    HorizontalBox {
+        padding: 0;
+        spacing: 0;
+
+        Rectangle {
+            width: 280px;
+            background: #0a0f15;
+            border-width: 0;
+
+            VerticalBox {
+                padding: 20px;
+                spacing: 16px;
+
+                Text {
+                    text: "DATASHADOW";
+                    color: #e5edf5;
+                    font-size: 20px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "Your Files Reveal More Than You Think";
+                    color: #7c8a99;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+
+                Rectangle { height: 1px; background: #1d2733; }
+
+                Text { text: "Dashboard"; color: #7c8a99; font-size: 13px; }
+                Text { text: "New Analysis"; color: #5eead4; font-size: 13px; font-weight: 600; }
+                Text { text: "Recent Scans"; color: #7c8a99; font-size: 13px; }
+                Text { text: "Reports"; color: #7c8a99; font-size: 13px; }
+                Text { text: "Cleaning History"; color: #7c8a99; font-size: 13px; }
+                Text { text: "Settings"; color: #7c8a99; font-size: 13px; }
+
+                Rectangle { vertical-stretch: 1; }
+
+                Rectangle {
+                    background: #111821;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 12px;
+                        spacing: 6px;
+                        Text { text: "Phase 2 - Core Analysis"; color: #d7e3ef; font-size: 12px; font-weight: 600; }
+                        Text {
+                            text: "Local-only scaffold. File type detection and ExifTool metadata adapter are integrated.";
+                            color: #7c8a99;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            background: #0b0f14;
+            horizontal-stretch: 1;
+
+            VerticalBox {
+                padding: 24px;
+                spacing: 16px;
+
+                Text { text: "New Analysis"; color: #f1f5f9; font-size: 28px; font-weight: 700; }
+                Text { text: "Inspect a file locally before sharing it. No content is uploaded."; color: #94a3b8; font-size: 13px; }
+
+                HorizontalBox {
+                    spacing: 16px;
+
+                    Rectangle {
+                        background: #111821;
+                        border-radius: 10px;
+                        horizontal-stretch: 1;
+                        VerticalBox {
+                            padding: 18px;
+                            spacing: 10px;
+                            Text { text: "Select File"; color: #f1f5f9; font-size: 16px; font-weight: 600; }
+                            Text { text: "The file is read locally. File contents are never executed."; color: #94a3b8; font-size: 12px; wrap: word-wrap; }
+                            HorizontalBox {
+                                spacing: 10px;
+                                Button { text: "Choose File"; clicked => { root.pick-file(); } }
+                                Button { text: "Start Analysis"; clicked => { root.analyze-file(); } }
+                            }
+                            Text { text: "Selected path"; color: #7c8a99; font-size: 11px; }
+                            Rectangle {
+                                background: #0b0f14;
+                                border-radius: 6px;
+                                VerticalBox {
+                                    padding: 10px;
+                                    Text { text: root.selected-path; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
+                                }
+                            }
+                            if root.error-text != "" : Rectangle {
+                                background: #2a1215;
+                                border-radius: 6px;
+                                VerticalBox { padding: 10px; Text { text: root.error-text; color: #fca5a5; font-size: 12px; wrap: word-wrap; } }
+                            }
+                            Text { text: root.status-text; color: #93a4b8; font-size: 12px; wrap: word-wrap; }
+                        }
+                    }
+
+                    Rectangle {
+                        background: #111821;
+                        border-radius: 10px;
+                        width: 360px;
+                        VerticalBox {
+                            padding: 18px;
+                            spacing: 8px;
+                            Text { text: "File Information"; color: #f1f5f9; font-size: 16px; font-weight: 600; }
+                            Text { text: "Name: " + root.file-name; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
+                            Text { text: "Type: " + root.file-type; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
+                            Text { text: "Size: " + root.file-size; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
+                            Text { text: "Modified: " + root.file-modified; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
+                            Text { text: "Created: " + root.file-created; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
+                            Text { text: "Read-only: " + root.file-readonly; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    background: #111821;
+                    border-radius: 10px;
+                    vertical-stretch: 1;
+                    VerticalBox {
+                        padding: 18px;
+                        spacing: 10px;
+                        HorizontalBox {
+                            spacing: 10px;
+                            Text { text: "Analysis Result"; color: #f1f5f9; font-size: 16px; font-weight: 600; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Text { text: "Status: " + root.analysis-status; color: #94a3b8; font-size: 12px; }
+                        }
+
+                        HorizontalBox {
+                            spacing: 8px;
+                            Rectangle { background: #0b0f14; border-radius: 6px; HorizontalBox { padding: 8px; Text { text: "Total: " + root.total-count; color: #e2e8f0; font-size: 12px; } } }
+                            Rectangle { background: #0b0f14; border-radius: 6px; HorizontalBox { padding: 8px; Text { text: "Critical: " + root.critical-count; color: #fca5a5; font-size: 12px; } } }
+                            Rectangle { background: #0b0f14; border-radius: 6px; HorizontalBox { padding: 8px; Text { text: "High: " + root.high-count; color: #fdba74; font-size: 12px; } } }
+                            Rectangle { background: #0b0f14; border-radius: 6px; HorizontalBox { padding: 8px; Text { text: "Medium: " + root.medium-count; color: #fde68a; font-size: 12px; } } }
+                            Rectangle { background: #0b0f14; border-radius: 6px; HorizontalBox { padding: 8px; Text { text: "Low: " + root.low-count; color: #93c5fd; font-size: 12px; } } }
+                            Rectangle { background: #0b0f14; border-radius: 6px; HorizontalBox { padding: 8px; Text { text: "Info: " + root.info-count; color: #cbd5e1; font-size: 12px; } } }
+                        }
+
+                        Rectangle {
+                            background: #0b0f14;
+                            border-radius: 6px;
+                            vertical-stretch: 1;
+                            VerticalBox {
+                                padding: 8px;
+                                spacing: 4px;
+                                HorizontalBox {
+                                    padding: 6px;
+                                    spacing: 8px;
+                                    Text { text: "Risk"; color: #94a3b8; font-size: 11px; width: 80px; }
+                                    Text { text: "Category"; color: #94a3b8; font-size: 11px; width: 90px; }
+                                    Text { text: "Finding"; color: #94a3b8; font-size: 11px; width: 220px; }
+                                    Text { text: "Value"; color: #94a3b8; font-size: 11px; horizontal-stretch: 1; }
+                                    Text { text: "Source"; color: #94a3b8; font-size: 11px; width: 120px; }
+                                }
+                                ListView {
+                                    for row in root.findings : Rectangle {
+                                        background: #111821;
+                                        border-radius: 4px;
+                                        HorizontalBox {
+                                            padding: 8px;
+                                            spacing: 8px;
+                                            Text { text: row.risk; color: #f8fafc; font-size: 11px; width: 80px; }
+                                            Text { text: row.category; color: #cbd5e1; font-size: 11px; width: 90px; }
+                                            Text { text: row.label; color: #e2e8f0; font-size: 11px; width: 220px; wrap: word-wrap; }
+                                            Text { text: row.value; color: #cbd5e1; font-size: 11px; horizontal-stretch: 1; wrap: word-wrap; }
+                                            Text { text: row.source; color: #94a3b8; font-size: 11px; width: 120px; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,64 @@
+pub mod file_type;
+pub mod metadata;
+
+use crate::error::AppError;
+use crate::models::file_info::{AnalysisResult, AnalysisStatus, FileInfo, Finding};
+
+pub struct ScanReport {
+    pub findings: Vec<Finding>,
+    pub errors: Vec<String>,
+}
+
+/// Phase 2 entry point. Runs available scanners and returns normalized findings.
+/// Scanners are best-effort: one scanner failing does not abort the whole analysis.
+pub fn scan_file(info: &FileInfo) -> ScanReport {
+    let mut findings: Vec<Finding> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+
+    let kind = file_type::detect_file_type(&info.path, &info.extension);
+    findings.push(file_type::file_type_finding(&kind, &info.name));
+
+    match metadata::scan_metadata(&info.path) {
+        Ok(mut report) => {
+            findings.append(&mut report.findings);
+            errors.append(&mut report.errors);
+        }
+        Err(err) => {
+            errors.push(format!("Metadata scanner could not run: {}", err.message));
+        }
+    }
+
+    dedupe_findings(&mut findings);
+
+    ScanReport { findings, errors }
+}
+
+pub fn build_analysis_result(info: FileInfo) -> Result<AnalysisResult, AppError> {
+    let report = scan_file(&info);
+    let summary = crate::models::file_info::AnalysisSummary::from_findings(&report.findings);
+    let status = if report.errors.is_empty() {
+        AnalysisStatus::Ok
+    } else {
+        AnalysisStatus::Partial
+    };
+
+    Ok(AnalysisResult {
+        schema_version: "1.0".to_string(),
+        file: info,
+        status,
+        findings: report.findings,
+        errors: report.errors,
+        summary,
+    })
+}
+
+fn dedupe_findings(findings: &mut Vec<Finding>) {
+    let mut seen = std::collections::HashSet::new();
+    findings.retain(|f| {
+        let key = format!(
+            "{}|{}|{}|{}|{}",
+            f.category, f.key, f.value, f.source, f.location
+        );
+        seen.insert(key)
+    });
+}

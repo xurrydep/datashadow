@@ -1,0 +1,148 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commands;
+mod error;
+mod models;
+mod scanners;
+
+use commands::file_info;
+use models::file_info::{AnalysisResult, FileInfo};
+use slint::{ModelRc, SharedString, VecModel};
+use std::rc::Rc;
+
+slint::include_modules!();
+
+fn main() -> Result<(), slint::PlatformError> {
+    let app = AppWindow::new()?;
+    let weak = app.as_weak();
+
+    {
+        let weak = weak.clone();
+        app.on_pick_file(move || {
+            let Some(app) = weak.upgrade() else { return; };
+            app.set_error_text("".into());
+            app.set_status_text("Opening file picker...".into());
+
+            let picked = rfd::FileDialog::new()
+                .set_title("Select a file to analyze")
+                .pick_file();
+
+            let Some(path) = picked else {
+                app.set_status_text("File selection canceled.".into());
+                return;
+            };
+
+            let path_str = path.to_string_lossy().to_string();
+            app.set_selected_path(path_str.clone().into());
+            match file_info::get_file_info(&path_str) {
+                Ok(info) => {
+                    apply_file_info(&app, &info);
+                    app.set_status_text("File loaded. Ready to analyze.".into());
+                    clear_analysis(&app);
+                }
+                Err(err) => {
+                    app.set_error_text(format!("[{:?}] {}", err.code, err.message).into());
+                    app.set_status_text("Failed to read file information.".into());
+                }
+            }
+        });
+    }
+
+    {
+        let weak = weak.clone();
+        app.on_analyze_file(move || {
+            let Some(app) = weak.upgrade() else { return; };
+            let path = app.get_selected_path().to_string();
+            if path.is_empty() || path == "No file selected yet." {
+                app.set_error_text("Select a file first.".into());
+                return;
+            }
+            app.set_error_text("".into());
+            app.set_status_text("Analyzing file locally...".into());
+            app.set_analysis_status("RUNNING".into());
+
+            let weak_for_thread = weak.clone();
+            std::thread::spawn(move || {
+                let result = file_info::analyze_file(&path);
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(app) = weak_for_thread.upgrade() else { return; };
+                    match result {
+                        Ok(analysis) => {
+                            apply_analysis(&app, &analysis);
+                            app.set_status_text("Analysis completed.".into());
+                        }
+                        Err(err) => {
+                            app.set_error_text(format!("[{:?}] {}", err.code, err.message).into());
+                            app.set_status_text("Analysis failed.".into());
+                            app.set_analysis_status("ERROR".into());
+                        }
+                    }
+                });
+            });
+        });
+    }
+
+    app.run()
+}
+
+fn apply_file_info(app: &AppWindow, info: &FileInfo) {
+    app.set_file_name(info.name.clone().into());
+    app.set_file_type(info.mime_hint.clone().unwrap_or_else(|| info.extension.clone()).into());
+    app.set_file_size(format_bytes(info.size_bytes).into());
+    app.set_file_modified(info.modified_at.clone().unwrap_or_else(|| "Unknown".to_string()).into());
+    app.set_file_created(info.created_at.clone().unwrap_or_else(|| "Unknown".to_string()).into());
+    app.set_file_readonly((if info.readonly { "Yes" } else { "No" }).into());
+}
+
+fn clear_analysis(app: &AppWindow) {
+    app.set_analysis_status("IDLE".into());
+    app.set_total_count(0);
+    app.set_critical_count(0);
+    app.set_high_count(0);
+    app.set_medium_count(0);
+    app.set_low_count(0);
+    app.set_info_count(0);
+    app.set_findings(ModelRc::new(VecModel::from(Vec::<FindingRow>::new())));
+}
+
+fn apply_analysis(app: &AppWindow, analysis: &AnalysisResult) {
+    apply_file_info(app, &analysis.file);
+    app.set_analysis_status(format!("{:?}", analysis.status).to_uppercase().into());
+    app.set_total_count(analysis.summary.total as i32);
+    app.set_critical_count(analysis.summary.critical as i32);
+    app.set_high_count(analysis.summary.high as i32);
+    app.set_medium_count(analysis.summary.medium as i32);
+    app.set_low_count(analysis.summary.low as i32);
+    app.set_info_count(analysis.summary.info as i32);
+
+    let rows: Vec<FindingRow> = analysis
+        .findings
+        .iter()
+        .map(|f| FindingRow {
+            risk: format!("{:?}", f.risk).to_uppercase().into(),
+            category: f.category.clone().into(),
+            label: f.label.clone().into(),
+            value: f.value.clone().into(),
+            source: f.source.clone().into(),
+        })
+        .collect();
+    app.set_findings(ModelRc::new(VecModel::from(rows)));
+
+    if !analysis.errors.is_empty() {
+        app.set_error_text(analysis.errors.join(" | ").into());
+    }
+}
+
+fn format_bytes(bytes: u64) -> String {
+    if bytes < 1024 {
+        return format!("{} B", bytes);
+    }
+    let units = ["KB", "MB", "GB", "TB"];
+    let mut value = bytes as f64 / 1024.0;
+    let mut unit = 0usize;
+    while value >= 1024.0 && unit < units.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    format!("{:.1} {} ({} bytes)", value, units[unit], bytes)
+}
