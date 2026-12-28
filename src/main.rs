@@ -226,6 +226,7 @@ fn apply_file_info(app: &AppWindow, info: &FileInfo) {
 
 fn clear_analysis(app: &AppWindow) {
     app.set_analysis_status("IDLE".into());
+    app.set_file_hash("-".into());
     app.set_total_count(0);
     app.set_critical_count(0);
     app.set_high_count(0);
@@ -237,6 +238,7 @@ fn clear_analysis(app: &AppWindow) {
 
 fn apply_analysis(app: &AppWindow, analysis: &AnalysisResult) {
     apply_file_info(app, &analysis.file);
+    app.set_file_hash(analysis.source_sha256.clone().unwrap_or_else(|| "n/a".to_string()).into());
     app.set_analysis_status(format!("{:?}", analysis.status).to_uppercase().into());
     app.set_total_count(analysis.summary.total as i32);
     app.set_critical_count(analysis.summary.critical as i32);

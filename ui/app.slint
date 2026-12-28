@@ -21,6 +21,7 @@ export component AppWindow inherits Window {
     in-out property <string> file-modified: "-";
     in-out property <string> file-created: "-";
     in-out property <string> file-readonly: "-";
+    in-out property <string> file-hash: "-";
     in-out property <string> status-text: "Ready. Select a file to begin.";
     in-out property <string> analysis-status: "IDLE";
     in-out property <string> error-text: "";
@@ -158,6 +159,7 @@ export component AppWindow inherits Window {
                             Text { text: "Modified: " + root.file-modified; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
                             Text { text: "Created: " + root.file-created; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
                             Text { text: "Read-only: " + root.file-readonly; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
+                            Text { text: "SHA-256: " + root.file-hash; color: #cbd5e1; font-size: 12px; wrap: word-wrap; }
                         }
                     }
                 }
