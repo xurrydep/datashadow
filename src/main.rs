@@ -184,6 +184,34 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
+    {
+        let weak = weak.clone();
+        app.on_export_csv(move || {
+            let Some(app) = weak.upgrade() else { return; };
+            let path = app.get_selected_path().to_string();
+            if path.is_empty() || path == "No file selected yet." {
+                app.set_error_text("Select a file first.".into());
+                return;
+            }
+            app.set_error_text("".into());
+            app.set_status_text("Exporting CSV report...".into());
+            let weak_for_thread = weak.clone();
+            std::thread::spawn(move || {
+                let result = reporting::export_csv_report(&path);
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(app) = weak_for_thread.upgrade() else { return; };
+                    match result {
+                        Ok(p) => app.set_status_text(format!("CSV report exported: {}", p).into()),
+                        Err(err) => {
+                            app.set_error_text(format!("[{:?}] {}", err.code, err.message).into());
+                            app.set_status_text("CSV report export failed.".into());
+                        }
+                    }
+                });
+            });
+        });
+    }
+
     app.run()
 }
 

@@ -21,6 +21,29 @@ pub fn export_html_report(path: &str) -> Result<String, AppError> {
     Ok(out_path.to_string_lossy().to_string())
 }
 
+pub fn export_csv_report(path: &str) -> Result<String, AppError> {
+    let result = file_info::analyze_file(path)?;
+    let out_path = default_report_path(path, "csv");
+    let mut csv = String::from("risk,category,label,value,key,location,source,cleanable,reason,recommendation\n");
+    for f in &result.findings {
+        csv.push_str(&format!(
+            "{},{},{},{},{},{},{},{},{},{}\n",
+            csv_escape(&format!("{:?}", f.risk).to_uppercase()),
+            csv_escape(&f.category),
+            csv_escape(&f.label),
+            csv_escape(&f.value),
+            csv_escape(&f.key),
+            csv_escape(&f.location),
+            csv_escape(&f.source),
+            csv_escape(if f.cleanable { "yes" } else { "no" }),
+            csv_escape(&f.reason),
+            csv_escape(&f.recommendation),
+        ));
+    }
+    fs::write(&out_path, csv).map_err(|e| map_io(e, &out_path))?;
+    Ok(out_path.to_string_lossy().to_string())
+}
+
 fn render_html(r: &AnalysisResult) -> String {
     let mut rows = String::new();
     for f in &r.findings {
@@ -59,6 +82,12 @@ fn render_html(r: &AnalysisResult) -> String {
 
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+fn csv_escape(s: &str) -> String {
+    let needs = s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r');
+    let v = s.replace('"', "\"\"");
+    if needs { format!("\"{}\"", v) } else { v }
 }
 
 fn default_report_path(input: &str, ext: &str) -> PathBuf {
