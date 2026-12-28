@@ -13,8 +13,9 @@
 - Central risk normalization + semantic dedupe + risk-priority ordering.
 - Cleaning copy flow (all metadata, GPS-only, author-only) with ExifTool when available; copy-only fallback with explicit note.
 - Before/after re-analysis comparison and comparison JSON.
-- JSON, HTML, and CSV report export.
+- JSON, HTML, CSV, and basic PDF report export.
 - Local scan history (app data) + UI history panel.
+- Basic multi-page navigation (Dashboard/History/Reports/Settings views).
 - Optional AI explainer module (disabled by default; uses local config and user-provided API key; sends metadata summary only).
 
 ## Tests
@@ -26,6 +27,6 @@
 - 7Z/RAR deep listing not implemented.
 - ExifTool-dependent metadata extraction/cleaning requires ExifTool installed on target machine.
 - Risk rules are initial (centralized but not exhaustive).
-- UI is a functional single-screen foundation, not full multi-page product UX.
-- PDF report export not implemented.
-- Packaging/signing not implemented.
+- UI is functional but still a single-window lightweight UX (not full product navigation/workflows).
+- PDF export is basic text layout (not rich formatted report).
+- Packaging/signing not fully automated/verified in this environment.
