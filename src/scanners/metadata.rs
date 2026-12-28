@@ -140,24 +140,46 @@ struct Rule {
 
 fn classify_key(key: &str) -> Option<Rule> {
     let k = key.to_ascii_lowercase();
+
+    // Generic high-signal patterns first.
+    if k.contains("gps") {
+        return Some(Rule {
+            category: "metadata", label: "GPS / Location Data", location: "location metadata",
+            risk: RiskLevel::High,
+            reason: "Location-related metadata can reveal where the file was created or processed.",
+            impact: "May expose sensitive location information.",
+            recommendation: "Remove GPS/location metadata before sharing.", cleanable: true,
+        });
+    }
+    if k.contains("thumbnail") {
+        return Some(Rule {
+            category: "image", label: "Embedded Thumbnail", location: "embedded thumbnail",
+            risk: RiskLevel::High,
+            reason: "Embedded thumbnails can retain older image content after edits.",
+            impact: "May leak content that was cropped or removed from the main image.",
+            recommendation: "Remove embedded thumbnail metadata.", cleanable: true,
+        });
+    }
+    if k.contains("serialnumber") || k.contains("bodyserial") || k.contains("lensserial") {
+        return Some(Rule {
+            category: "metadata", label: "Device Serial Number", location: "device metadata",
+            risk: RiskLevel::Medium,
+            reason: "Serial numbers can uniquely identify a device.",
+            impact: "May help fingerprint the source device or owner.",
+            recommendation: "Remove device serial metadata before sharing.", cleanable: true,
+        });
+    }
+    if k.contains("history") {
+        return Some(Rule {
+            category: "document", label: "Edit History", location: "edit history metadata",
+            risk: RiskLevel::Medium,
+            reason: "History entries may reveal prior edits and software usage.",
+            impact: "May expose editing workflow or prior file states.",
+            recommendation: "Remove history metadata before sharing.", cleanable: true,
+        });
+    }
+
     let rule = match k.as_str() {
-        // GPS / location
-        "composite:gpsposition" | "exif:gpsposition" | "xmp:gpsposition" => Rule {
-            category: "metadata", label: "GPS Position", location: "image metadata (GPS)",
-            risk: RiskLevel::High,
-            reason: "GPS coordinates can reveal where the file was created.",
-            impact: "May expose home, workplace, or sensitive location.",
-            recommendation: "Remove GPS metadata before sharing.", cleanable: true,
-        },
-        "exif:gpslatitude" | "exif:gpslongitude" | "xmp:gpslatitude" | "xmp:gpslongitude"
-        | "composite:gpslatitude" | "composite:gpslongitude" => Rule {
-            category: "metadata", label: "GPS Coordinate", location: "image metadata (GPS)",
-            risk: RiskLevel::High,
-            reason: "GPS coordinate component can reveal location.",
-            impact: "May expose sensitive location when combined with other data.",
-            recommendation: "Remove GPS metadata before sharing.", cleanable: true,
-        },
-        // Personal identity
         "xmp:creator" | "pdf:author" | "xmp:author" | "exif:artist" | "iptc:by-line" | "quicktime:artist" => Rule {
             category: "metadata", label: "Author / Creator", location: "document/image metadata",
             risk: RiskLevel::Medium,
@@ -172,65 +194,47 @@ fn classify_key(key: &str) -> Option<Rule> {
             impact: "May expose personal identity.",
             recommendation: "Remove owner metadata before sharing.", cleanable: true,
         },
-        "xmp:creatorworkemail" | "iptc:creatorworkemail" => Rule {
-            category: "metadata", label: "Creator Email", location: "metadata",
+        "xmp:creatorworkemail" | "iptc:creatorworkemail" | "xmp:creatorworkurl" => Rule {
+            category: "metadata", label: "Creator Contact", location: "metadata",
             risk: RiskLevel::High,
-            reason: "Email address is direct personal contact information.",
-            impact: "May expose personal/work contact details.",
+            reason: "Contact fields may contain direct personal/work contact information.",
+            impact: "May expose contact details.",
             recommendation: "Remove contact metadata before sharing.", cleanable: true,
         },
-        // Device / software
-        "exif:make" | "exif:model" | "exif:lensmodel" | "exif:serialnumber" | "exif:lensserialnumber" => Rule {
-            category: "metadata", label: "Device Information", location: "device metadata",
+        "exif:make" | "exif:model" | "exif:lensmodel" | "exif:lensmake" | "exif:software" | "xmp:creatortool" | "pdf:creator" | "pdf:producer" | "xml:software" => Rule {
+            category: "metadata", label: "Device/Software Information", location: "device/software metadata",
             risk: RiskLevel::Low,
-            reason: "Device identifiers reveal capture hardware details.",
-            impact: "May help fingerprint the source device.",
-            recommendation: "Remove device metadata if source privacy matters.", cleanable: true,
+            reason: "Device or software fields reveal toolchain details.",
+            impact: "May fingerprint the source device or workflow.",
+            recommendation: "Remove if source privacy matters.", cleanable: true,
         },
-        "xmp:creatortool" | "pdf:creator" | "pdf:producer" | "xml:software" | "exif:software" => Rule {
-            category: "metadata", label: "Software Information", location: "software metadata",
-            risk: RiskLevel::Info,
-            reason: "Software fields reveal the toolchain used to create/edit the file.",
-            impact: "May disclose workflow or software versions.",
-            recommendation: "Remove if you do not want to disclose toolchain details.", cleanable: true,
-        },
-        // Time / history
-        "exif:datetimeoriginal" | "exif:createdate" | "xmp:createdate" | "pdf:createdate" => Rule {
+        "exif:datetimeoriginal" | "exif:createdate" | "xmp:createdate" | "pdf:createdate" | "xmp:datecreated" => Rule {
             category: "metadata", label: "Creation Date", location: "timestamp metadata",
             risk: RiskLevel::Low,
             reason: "Creation timestamps reveal when the file was produced.",
             impact: "May expose timeline or activity patterns.",
             recommendation: "Remove timestamps if timing information is sensitive.", cleanable: true,
         },
-        "exif:modifydate" | "xmp:modifydate" | "pdf:modifydate" | "system:filemodifydate" => Rule {
+        "exif:modifydate" | "xmp:modifydate" | "pdf:modifydate" | "system:filemodifydate" | "xmp:metadatadate" => Rule {
             category: "metadata", label: "Modification Date", location: "timestamp metadata",
             risk: RiskLevel::Low,
             reason: "Modification timestamps reveal editing timeline.",
             impact: "May expose workflow timing.",
             recommendation: "Remove timestamps if timing information is sensitive.", cleanable: true,
         },
-        // Document-specific
-        "pdf:producer" => Rule {
-            category: "document", label: "PDF Producer", location: "PDF metadata",
-            risk: RiskLevel::Info,
-            reason: "Producer reveals PDF generation software.",
-            impact: "May disclose toolchain details.",
-            recommendation: "Remove if not needed.", cleanable: true,
+        "iptc:keywords" | "xmp:subject" | "dc:subject" | "pdf:keywords" => Rule {
+            category: "metadata", label: "Keywords / Subject", location: "descriptive metadata",
+            risk: RiskLevel::Low,
+            reason: "Keywords/subjects may reveal sensitive topics or project names.",
+            impact: "May expose internal context.",
+            recommendation: "Remove descriptive metadata if sensitive.", cleanable: true,
         },
-        "xmp:history" | "photoshop:history" => Rule {
-            category: "document", label: "Edit History", location: "edit history metadata",
-            risk: RiskLevel::Medium,
-            reason: "History entries may reveal prior edits and software usage.",
-            impact: "May expose editing workflow or prior file states.",
-            recommendation: "Remove history metadata before sharing.", cleanable: true,
-        },
-        // Thumbnail / embedded preview
-        "exif:thumbnailimage" | "composite:thumbnailimage" => Rule {
-            category: "image", label: "Embedded Thumbnail", location: "embedded thumbnail",
-            risk: RiskLevel::High,
-            reason: "Embedded thumbnails can retain older image content after edits.",
-            impact: "May leak content that was cropped or removed from the main image.",
-            recommendation: "Remove embedded thumbnail metadata.", cleanable: true,
+        "iptc:caption-abstract" | "xmp:description" | "dc:description" => Rule {
+            category: "metadata", label: "Description / Caption", location: "descriptive metadata",
+            risk: RiskLevel::Low,
+            reason: "Descriptions/captions may contain sensitive context.",
+            impact: "May expose internal notes or personal details.",
+            recommendation: "Remove descriptive metadata if sensitive.", cleanable: true,
         },
         _ => return None,
     };
