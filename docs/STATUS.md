@@ -11,7 +11,7 @@
 - Image structural scanner (JPEG markers/trailing data, PNG text/eXIf/trailing data).
 - Central risk normalization + semantic dedupe + risk-priority ordering.
 - Cleaning copy flow (ExifTool `-all=` when available, copy-only fallback with explicit note), SHA-256 before/after, before/after re-analysis comparison.
-- JSON and HTML report export.
+- JSON, HTML, and CSV report export.
 
 ## Tests
 - Unit tests added for file type, metadata parsing, PDF markers, office tag extraction, archive heuristics, image markers, cleaning paths/hashes, report path generation.
