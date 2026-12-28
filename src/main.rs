@@ -4,13 +4,13 @@ mod cleaning;
 mod commands;
 mod error;
 mod models;
+mod reporting;
 mod risk;
 mod scanners;
 
 use commands::file_info;
 use models::file_info::{AnalysisResult, FileInfo};
-use slint::{ModelRc, SharedString, VecModel};
-use std::rc::Rc;
+use slint::{ModelRc, VecModel};
 
 slint::include_modules!();
 
@@ -113,6 +113,34 @@ fn main() -> Result<(), slint::PlatformError> {
                         Err(err) => {
                             app.set_error_text(format!("[{:?}] {}", err.code, err.message).into());
                             app.set_status_text("Cleaning failed.".into());
+                        }
+                    }
+                });
+            });
+        });
+    }
+
+    {
+        let weak = weak.clone();
+        app.on_export_report(move || {
+            let Some(app) = weak.upgrade() else { return; };
+            let path = app.get_selected_path().to_string();
+            if path.is_empty() || path == "No file selected yet." {
+                app.set_error_text("Select a file first.".into());
+                return;
+            }
+            app.set_error_text("".into());
+            app.set_status_text("Exporting JSON report...".into());
+            let weak_for_thread = weak.clone();
+            std::thread::spawn(move || {
+                let result = reporting::export_json_report(&path);
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(app) = weak_for_thread.upgrade() else { return; };
+                    match result {
+                        Ok(p) => app.set_status_text(format!("JSON report exported: {}", p).into()),
+                        Err(err) => {
+                            app.set_error_text(format!("[{:?}] {}", err.code, err.message).into());
+                            app.set_status_text("Report export failed.".into());
                         }
                     }
                 });
