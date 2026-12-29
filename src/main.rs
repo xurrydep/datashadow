@@ -159,7 +159,7 @@ fn main() -> Result<(), slint::PlatformError> {
             app.set_status_text("Creating GPS-cleaned copy and re-analyzing...".into());
             let weak_for_thread = weak.clone();
             std::thread::spawn(move || {
-                let result = cleaning::clean_and_compare_with_options(&path, &cleaning::CleaningOptions { remove_all_metadata: false, remove_gps: true, remove_author: false });
+                let result = cleaning::clean_and_compare_with_options(&path, &cleaning::CleaningOptions { remove_all_metadata: false, remove_gps: true, remove_author: false, remove_timestamps: false, remove_software: false });
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(app) = weak_for_thread.upgrade() else { return; };
                     match result {
@@ -199,7 +199,7 @@ fn main() -> Result<(), slint::PlatformError> {
             app.set_status_text("Creating author-cleaned copy and re-analyzing...".into());
             let weak_for_thread = weak.clone();
             std::thread::spawn(move || {
-                let result = cleaning::clean_and_compare_with_options(&path, &cleaning::CleaningOptions { remove_all_metadata: false, remove_gps: false, remove_author: true });
+                let result = cleaning::clean_and_compare_with_options(&path, &cleaning::CleaningOptions { remove_all_metadata: false, remove_gps: false, remove_author: true, remove_timestamps: false, remove_software: false });
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(app) = weak_for_thread.upgrade() else { return; };
                     match result {
@@ -220,6 +220,66 @@ fn main() -> Result<(), slint::PlatformError> {
                             app.set_error_text(format!("[{:?}] {}", err.code, err.message).into());
                             app.set_status_text("Author cleaning failed.".into());
                         }
+                    }
+                });
+            });
+        });
+    }
+
+    {
+        let weak = weak.clone();
+        app.on_clean_timestamps(move || {
+            let Some(app) = weak.upgrade() else { return; };
+            let path = app.get_selected_path().to_string();
+            if path.is_empty() || path == "No file selected yet." { app.set_error_text("Select a file first.".into()); return; }
+            app.set_error_text("".into());
+            app.set_status_text("Creating timestamp-cleaned copy and re-analyzing...".into());
+            let weak_for_thread = weak.clone();
+            std::thread::spawn(move || {
+                let result = cleaning::clean_and_compare_with_options(&path, &cleaning::CleaningOptions { remove_all_metadata: false, remove_gps: false, remove_author: false, remove_timestamps: true, remove_software: false });
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(app) = weak_for_thread.upgrade() else { return; };
+                    match result {
+                        Ok(cmp) => {
+                            let r = &cmp.cleaning;
+                            let _ = history::save_analysis(&cmp.after);
+                            app.set_status_text(format!("Timestamp-cleaned copy: {} | SHA256 {} -> {} | findings: {} -> {} (removed: {})", r.cleaned_path, &r.source_sha256[..12], &r.cleaned_sha256[..12], cmp.before.summary.total, cmp.after.summary.total, cmp.removed_findings).into());
+                            apply_analysis(&app, &cmp.after);
+                            let mut notes = r.notes.clone();
+                            notes.push(format!("Size: {} -> {} bytes", r.source_size_bytes, r.cleaned_size_bytes));
+                            app.set_error_text(notes.join(" | ").into());
+                        }
+                        Err(err) => { app.set_error_text(format!("[{:?}] {}", err.code, err.message).into()); app.set_status_text("Timestamp cleaning failed.".into()); }
+                    }
+                });
+            });
+        });
+    }
+
+    {
+        let weak = weak.clone();
+        app.on_clean_software(move || {
+            let Some(app) = weak.upgrade() else { return; };
+            let path = app.get_selected_path().to_string();
+            if path.is_empty() || path == "No file selected yet." { app.set_error_text("Select a file first.".into()); return; }
+            app.set_error_text("".into());
+            app.set_status_text("Creating software-cleaned copy and re-analyzing...".into());
+            let weak_for_thread = weak.clone();
+            std::thread::spawn(move || {
+                let result = cleaning::clean_and_compare_with_options(&path, &cleaning::CleaningOptions { remove_all_metadata: false, remove_gps: false, remove_author: false, remove_timestamps: false, remove_software: true });
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(app) = weak_for_thread.upgrade() else { return; };
+                    match result {
+                        Ok(cmp) => {
+                            let r = &cmp.cleaning;
+                            let _ = history::save_analysis(&cmp.after);
+                            app.set_status_text(format!("Software-cleaned copy: {} | SHA256 {} -> {} | findings: {} -> {} (removed: {})", r.cleaned_path, &r.source_sha256[..12], &r.cleaned_sha256[..12], cmp.before.summary.total, cmp.after.summary.total, cmp.removed_findings).into());
+                            apply_analysis(&app, &cmp.after);
+                            let mut notes = r.notes.clone();
+                            notes.push(format!("Size: {} -> {} bytes", r.source_size_bytes, r.cleaned_size_bytes));
+                            app.set_error_text(notes.join(" | ").into());
+                        }
+                        Err(err) => { app.set_error_text(format!("[{:?}] {}", err.code, err.message).into()); app.set_status_text("Software cleaning failed.".into()); }
                     }
                 });
             });

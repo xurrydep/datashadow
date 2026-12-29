@@ -22,11 +22,10 @@
 - Unit tests added for file type, metadata parsing, PDF markers, office tag extraction, archive heuristics, image markers, text extraction, cleaning paths/hashes, report path generation.
 - Not executed in this environment: MSVC linker (`link.exe`) missing; no toolchain installation performed.
 
-## Known Gaps
-- No full PDF/OOXML binary parser; some scanners are marker/heuristic based.
-- 7Z/RAR deep listing not implemented.
+## Known Gaps / Environment Limits
+- Some scanners are marker/heuristic based (not full binary parsers for every format).
+- RAR deep listing not implemented (7Z listing supported).
 - ExifTool-dependent metadata extraction/cleaning requires ExifTool installed on target machine.
-- Risk rules are initial (centralized but not exhaustive).
-- UI is functional but still a single-window lightweight UX (not full product navigation/workflows).
-- PDF export is basic text layout (not rich formatted report).
-- Packaging/signing not fully automated/verified in this environment.
+- UI is functional single-window UX with page sections (not a full multi-window product).
+- PDF export is basic text layout (not richly formatted).
+- Signed installer requires a code signing certificate (not available in this environment). Unsigned release build is produced.

@@ -27,15 +27,16 @@ pub fn scan_archive(path: &str, detected_kind: &str, extension: &str) -> Option<
         return None;
     }
 
-    if is_7z || is_rar {
-        let label = if is_rar { "RAR Archive Detected" } else { "7Z Archive Detected" };
-        let key = if is_rar { "archive.rar" } else { "archive.7z" };
+    if is_7z {
+        return Some(scan_7z(path));
+    }
+    if is_rar {
         return Some(ScanReport {
-            findings: vec![finding(key, label, "Archive container detected", "archive", RiskLevel::Info,
+            findings: vec![finding("archive.rar", "RAR Archive Detected", "Archive container detected", "archive", RiskLevel::Info,
                 "Archive was detected.",
                 "Archive contents may contain sensitive files or metadata.",
-                "Deep listing for this format is not fully implemented. Extract and scan contents carefully in a controlled environment.", false)],
-            errors: vec!["Deep listing for this archive format is not fully implemented yet.".to_string()],
+                "Deep listing for RAR is not implemented. Extract and scan contents carefully in a controlled environment.", false)],
+            errors: vec!["Deep listing for RAR is not implemented yet.".to_string()],
         });
     }
 
@@ -161,6 +162,52 @@ fn scan_tgz(path: &str) -> ScanReport {
     };
     let decoder = GzDecoder::new(file);
     scan_tar_reader(decoder)
+}
+
+fn scan_7z(path: &str) -> ScanReport {
+    let file = match File::open(Path::new(path)) {
+        Ok(f) => f,
+        Err(e) => return ScanReport { findings: vec![], errors: vec![format!("Archive scanner could not open 7Z: {}", e)] },
+    };
+    let len = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut reader = std::io::BufReader::new(file);
+    let password = sevenz_rust::Password::empty();
+    let archive = match sevenz_rust::Archive::read(&mut reader, len, password.as_ref()) {
+        Ok(a) => a,
+        Err(e) => return ScanReport { findings: vec![], errors: vec![format!("Archive scanner could not read 7Z: {}", e)] },
+    };
+
+    let mut findings = Vec::new();
+    let mut errors = Vec::new();
+    let mut names = Vec::new();
+    let mut suspicious = Vec::new();
+    let mut nested = Vec::new();
+    let mut hidden = Vec::new();
+    let mut risky_ext = Vec::new();
+
+    for entry in &archive.files {
+        if names.len() >= MAX_ENTRIES {
+            errors.push(format!("7Z entry listing capped at {} entries.", MAX_ENTRIES));
+            break;
+        }
+        let name = entry.name().to_string();
+        let lower = name.to_ascii_lowercase();
+        if is_path_traversal(&name) || name.starts_with('/') { suspicious.push(name.clone()); }
+        if is_nested_archive(&lower) { nested.push(name.clone()); }
+        if is_hidden_name(&lower) { hidden.push(name.clone()); }
+        if is_sensitive_extension(&lower) { risky_ext.push(name.clone()); }
+        names.push(name);
+    }
+
+    findings.push(finding("archive.entry_count", "Archive Entry Count", &format!("{}", names.len()), "archive structure", RiskLevel::Info,
+        "Archive contains entries.", "Contained files may include hidden or sensitive data.", "Review archive contents before sharing.", false));
+    if !suspicious.is_empty() { findings.push(finding("archive.path_traversal", "Suspicious Entry Paths", &summarize(&suspicious), "archive entries", RiskLevel::High, "Archive contains suspicious paths.", "Unsafe extraction/path traversal risk.", "Do not extract blindly.", false)); }
+    if !nested.is_empty() { findings.push(finding("archive.nested", "Nested Archives", &summarize(&nested), "archive entries", RiskLevel::Medium, "Archive contains nested archives.", "Nested archives can hide data.", "Inspect nested archives separately.", false)); }
+    if !hidden.is_empty() { findings.push(finding("archive.hidden", "Hidden/System Entries", &summarize(&hidden), "archive entries", RiskLevel::Low, "Archive contains hidden/system entries.", "May include incidental metadata or hidden files.", "Review before sharing.", false)); }
+    if !risky_ext.is_empty() { findings.push(finding("archive.sensitive_extensions", "Potentially Sensitive File Types", &summarize(&risky_ext), "archive entries", RiskLevel::Medium, "Archive contains potentially sensitive file types.", "May expose sensitive data.", "Review before sharing.", false)); }
+    if !names.is_empty() { findings.push(finding("archive.sample_entries", "Sample Entries", &summarize(&names), "archive entries", RiskLevel::Info, "Archive entry names were listed (bounded).", "File names can reveal sensitive information.", "Review file names before sharing.", false)); }
+
+    ScanReport { findings, errors }
 }
 
 fn scan_tar_reader<R: Read>(reader: R) -> ScanReport {

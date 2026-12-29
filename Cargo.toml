@@ -15,6 +15,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 zip = { version = "2.2", default-features = false, features = ["deflate"] }
 tar = "0.4"
 flate2 = { version = "1.0", default-features = false, features = ["rust_backend"] }
+sevenz-rust = "0.6"
 sha2 = "0.10"
 ureq = { version = "2.10", features = ["json"] }
 

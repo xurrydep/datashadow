@@ -25,6 +25,8 @@ pub struct CleaningOptions {
     pub remove_all_metadata: bool,
     pub remove_gps: bool,
     pub remove_author: bool,
+    pub remove_timestamps: bool,
+    pub remove_software: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -38,7 +40,7 @@ pub struct CleaningComparison {
 
 #[allow(dead_code)]
 pub fn clean_metadata_copy(path: &str) -> Result<CleaningResult, AppError> {
-    clean_metadata_copy_with_options(path, &CleaningOptions { remove_all_metadata: true, remove_gps: false, remove_author: false })
+    clean_metadata_copy_with_options(path, &CleaningOptions { remove_all_metadata: true, remove_gps: false, remove_author: false, remove_timestamps: false, remove_software: false })
 }
 
 pub fn clean_metadata_copy_with_options(path: &str, options: &CleaningOptions) -> Result<CleaningResult, AppError> {
@@ -73,7 +75,15 @@ pub fn clean_metadata_copy_with_options(path: &str, options: &CleaningOptions) -
                 cmd.arg("-author=").arg("-creator=").arg("-xmp:creator=").arg("-dc:creator=").arg("-artist=").arg("-copyright=");
                 notes.push("Author/creator metadata removal attempted.".to_string());
             }
-            if !options.remove_gps && !options.remove_author {
+            if options.remove_timestamps {
+                cmd.arg("-alldates=").arg("-createdate=").arg("-modifydate=").arg("-metadatadate=").arg("-filemodifydate=");
+                notes.push("Timestamp metadata removal attempted.".to_string());
+            }
+            if options.remove_software {
+                cmd.arg("-software=").arg("-creatorTool=").arg("-producer=").arg("-history=");
+                notes.push("Software/history metadata removal attempted.".to_string());
+            }
+            if !options.remove_gps && !options.remove_author && !options.remove_timestamps && !options.remove_software {
                 return Err(AppError::invalid_path("No cleaning option selected."));
             }
         }
@@ -115,7 +125,7 @@ pub fn clean_metadata_copy_with_options(path: &str, options: &CleaningOptions) -
 }
 
 pub fn clean_and_compare(path: &str) -> Result<CleaningComparison, AppError> {
-    clean_and_compare_with_options(path, &CleaningOptions { remove_all_metadata: true, remove_gps: false, remove_author: false })
+    clean_and_compare_with_options(path, &CleaningOptions { remove_all_metadata: true, remove_gps: false, remove_author: false, remove_timestamps: false, remove_software: false })
 }
 
 pub fn clean_and_compare_with_options(path: &str, options: &CleaningOptions) -> Result<CleaningComparison, AppError> {

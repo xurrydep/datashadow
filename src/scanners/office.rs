@@ -246,6 +246,39 @@ pub fn scan_office(path: &str, detected_kind: &str, extension: &str) -> Option<S
         ));
     }
 
+    // Custom properties / people / printer settings
+    if let Some(xml) = read_entry_to_string(&mut archive, "docProps/custom.xml", &mut errors) {
+        if xml.contains("<property") || xml.contains("cp:property") {
+            findings.push(finding(
+                "office.custom_properties", "Custom Properties Present", "Custom document properties detected",
+                "docProps/custom.xml", RiskLevel::Medium,
+                "Custom properties may contain names, emails, IDs, or internal metadata.",
+                "May expose internal workflow or personal information.",
+                "Review and remove custom properties before sharing.", true, "office_scanner",
+            ));
+        }
+    }
+    if entry_exists(&mut archive, "word/people.xml") {
+        findings.push(finding(
+            "office.people", "People/Author List Present", "word/people.xml found",
+            "word/people.xml", RiskLevel::Medium,
+            "People metadata may list document authors/reviewers.",
+            "May expose identities of collaborators.",
+            "Remove personal metadata before sharing.", true, "office_scanner",
+        ));
+    }
+    if let Some(xml) = read_entry_to_string(&mut archive, "word/settings.xml", &mut errors) {
+        if xml.to_ascii_lowercase().contains("printer") {
+            findings.push(finding(
+                "office.printer_settings", "Printer Settings Present", "Printer-related settings detected",
+                "word/settings.xml", RiskLevel::Low,
+                "Printer settings may reveal device/network printer names.",
+                "May expose internal infrastructure names.",
+                "Remove printer settings if not needed.", true, "office_scanner",
+            ));
+        }
+    }
+
     Some(ScanReport { findings, errors })
 }
 

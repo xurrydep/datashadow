@@ -165,6 +165,26 @@ fn scan_pdf_bytes(bytes: &[u8]) -> ScanReport {
         ));
     }
 
+    // Rich media / launch actions
+    if lower.contains("/richmedia") {
+        findings.push(finding(
+            "pdf.rich_media", "Rich Media Present", "Rich media markers detected",
+            "PDF objects", RiskLevel::Medium,
+            "Rich media can embed external or interactive content.",
+            "May expose embedded media or external references.",
+            "Review and remove rich media before sharing.", true, "pdf_scanner",
+        ));
+    }
+    if lower.contains("/launch") {
+        findings.push(finding(
+            "pdf.launch_action", "Launch Action Present", "/Launch action marker detected",
+            "PDF actions", RiskLevel::High,
+            "Launch actions can attempt to open external applications/files.",
+            "Potential security and privacy risk.",
+            "Remove launch actions before sharing.", true, "pdf_scanner",
+        ));
+    }
+
     // XMP metadata
     if lower.contains("/metadata") || lower.contains("xmp") {
         findings.push(finding(
