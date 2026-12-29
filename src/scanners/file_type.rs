@@ -189,7 +189,7 @@ mod tests {
 
     #[test]
     fn detects_jpeg() {
-        let p = temp("a.jpg", &[0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]);
+        let p = temp("jpeg.jpg", &[0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]);
         let info = detect_file_type(&p, "jpg");
         assert_eq!(info.detected_kind, "image/jpeg");
         assert!(!info.mismatch);
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn detects_pdf() {
-        let p = temp("a.pdf", b"%PDF-1.7\n...");
+        let p = temp("doc.pdf", b"%PDF-1.7\n...");
         let info = detect_file_type(&p, "pdf");
         assert_eq!(info.detected_kind, "application/pdf");
         assert!(!info.mismatch);
@@ -207,7 +207,7 @@ mod tests {
 
     #[test]
     fn detects_extension_mismatch() {
-        let p = temp("a.jpg", b"%PDF-1.7\n...");
+        let p = temp("mismatch.jpg", b"%PDF-1.7\n...");
         let info = detect_file_type(&p, "jpg");
         assert_eq!(info.detected_kind, "application/pdf");
         assert!(info.mismatch);
@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn detects_zip_container() {
-        let p = temp("a.docx", &[0x50, 0x4B, 0x03, 0x04, 0x14, 0x00]);
+        let p = temp("doc.docx", &[0x50, 0x4B, 0x03, 0x04, 0x14, 0x00]);
         let info = detect_file_type(&p, "docx");
         assert_eq!(info.detected_kind, "application/zip");
         assert!(!info.mismatch);

@@ -36,6 +36,7 @@ pub struct CleaningComparison {
     pub remaining_findings: usize,
 }
 
+#[allow(dead_code)]
 pub fn clean_metadata_copy(path: &str) -> Result<CleaningResult, AppError> {
     clean_metadata_copy_with_options(path, &CleaningOptions { remove_all_metadata: true, remove_gps: false, remove_author: false })
 }

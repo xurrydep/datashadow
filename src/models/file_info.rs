@@ -91,6 +91,7 @@ pub struct AnalysisResult {
 }
 
 impl AnalysisResult {
+    #[allow(dead_code)]
     pub fn skeleton(file: FileInfo, errors: Vec<String>) -> Self {
         let findings: Vec<Finding> = Vec::new();
         let summary = AnalysisSummary::from_findings(&findings);

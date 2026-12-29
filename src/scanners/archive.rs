@@ -34,7 +34,7 @@ pub fn scan_archive(path: &str, detected_kind: &str, extension: &str) -> Option<
             findings: vec![finding(key, label, "Archive container detected", "archive", RiskLevel::Info,
                 "Archive was detected.",
                 "Archive contents may contain sensitive files or metadata.",
-                "Deep listing for this format is not fully implemented. Extract and scan contents carefully in a controlled environment.", false, "archive_scanner")],
+                "Deep listing for this format is not fully implemented. Extract and scan contents carefully in a controlled environment.", false)],
             errors: vec!["Deep listing for this archive format is not fully implemented yet.".to_string()],
         });
     }
@@ -52,7 +52,7 @@ pub fn scan_archive(path: &str, detected_kind: &str, extension: &str) -> Option<
         return Some(ScanReport {
             findings: vec![finding("archive.gz", "GZIP Archive Detected", "GZIP container detected", "archive", RiskLevel::Info,
                 "GZIP file was detected.", "Compressed content may contain sensitive data.",
-                "Decompress in a controlled environment if deeper inspection is needed.", false, "archive_scanner")],
+                "Decompress in a controlled environment if deeper inspection is needed.", false)],
             errors: vec![],
         });
     }
@@ -221,7 +221,7 @@ fn summarize(items: &[String]) -> String {
     if items.len() > MAX_REPORT_ITEMS { out.push_str(&format!(" ... (+{} more)", items.len() - MAX_REPORT_ITEMS)); }
     out
 }
-fn finding(key: &str, label: &str, value: &str, location: &str, risk: RiskLevel, reason: &str, impact: &str, recommendation: &str, cleanable: bool, source: &str) -> Finding {
+fn finding(key: &str, label: &str, value: &str, location: &str, risk: RiskLevel, reason: &str, impact: &str, recommendation: &str, cleanable: bool) -> Finding {
     Finding {
         id: format!("{}:{}", key, value.chars().take(24).collect::<String>()),
         category: "archive".to_string(),
@@ -234,7 +234,7 @@ fn finding(key: &str, label: &str, value: &str, location: &str, risk: RiskLevel,
         impact: impact.to_string(),
         recommendation: recommendation.to_string(),
         cleanable,
-        source: source.to_string(),
+        source: "archive_scanner".to_string(),
     }
 }
 

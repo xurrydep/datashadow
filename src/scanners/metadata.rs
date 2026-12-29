@@ -69,7 +69,7 @@ fn parse_exiftool_json(json_text: &str, path: &str) -> Result<ScanReport, AppErr
         .ok_or_else(|| AppError::internal("ExifTool JSON output had an unexpected format."))?;
 
     let mut findings: Vec<Finding> = Vec::new();
-    let file_name = Path::new(path)
+    let _file_name = Path::new(path)
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or("file");

@@ -50,7 +50,7 @@ fn scan_pdf_bytes(bytes: &[u8]) -> ScanReport {
     // Version
     if let Some(ver) = extract_pdf_version(&content) {
         findings.push(finding(
-            "pdf:version", "PDF Version", &ver, "document header", RiskLevel::Info,
+            "pdf.version", "PDF Version", &ver, "document header", RiskLevel::Info,
             "PDF version was detected from file header.",
             "Version can indicate software generation era and feature support.",
             "No action required.", false, "pdf_scanner",
